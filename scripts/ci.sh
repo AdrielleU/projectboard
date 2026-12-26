@@ -15,7 +15,7 @@ check() { # name, command...
   names+=("$name") pids+=($!)
 }
 
-# shellcheck disable=SC2317 # called through check()
+# shellcheck disable=SC2317,SC2329 # called through check()
 audit_api() {
   uv export --frozen --all-groups --no-emit-project --quiet -o "$out/requirements.txt" &&
     uvx pip-audit==2.10.1 -r "$out/requirements.txt" --require-hashes --disable-pip --progress-spinner off
