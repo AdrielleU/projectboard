@@ -1,0 +1,5 @@
+# A new release waits 7 days (minutes)
+minimumReleaseAge: 10080
+allowBuilds:
+  '@tailwindcss/oxide': false
+  '@tanstack/react-router': false

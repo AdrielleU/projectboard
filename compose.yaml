@@ -1,0 +1,48 @@
+# The board and its database. Settings come from .env (.env.example explains each one).
+#   podman-compose --profile app up -d     run the board (docker compose works too)
+#   podman-compose up -d db                only the database, for development
+# Everything listens on 127.0.0.1 only: put your own HTTPS proxy in front (README, "Install").
+services:
+  db:
+    image: docker.io/library/postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    container_name: projectboard-db
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_USER: projectboard
+      POSTGRES_DB: projectboard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:22232:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data:Z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U projectboard"]
+      interval: 30s
+      start_period: 30s
+
+  app: # one container only: the lamp and the wrong-password limit keep their state in memory
+    profiles: [app]
+    image: ghcr.io/adrielleu/projectboard:0.2.0
+    container_name: projectboard-app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://projectboard:${POSTGRES_PASSWORD}@db:5432/projectboard
+      SECRET_KEY: ${SECRET_KEY:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      TIMEZONE: ${TIMEZONE:-UTC}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      LOGIN_HOURS: ${LOGIN_HOURS:-12}
+      SESSION_STALE_MINUTES: ${SESSION_STALE_MINUTES:-120}
+      LAMP_IP: ${LAMP_IP:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${APP_PORT:-22210}:8080"
+    depends_on:
+      db:
+        condition: service_healthy

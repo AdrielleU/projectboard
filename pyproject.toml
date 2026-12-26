@@ -1,0 +1,66 @@
+[project]
+name = "projectboard"
+version = "0.2.0"
+description = "Project board with live Claude Code sessions and lamp control"
+license = "MIT"
+requires-python = ">=3.15,<4"
+dependencies = [
+    "alembic>=1.19.1,<2",
+    "argon2-cffi>=25.1.0,<26",
+    "asyncpg>=0.30",
+    "cryptography>=51.0.1",
+    "fastapi>=0.116.1,<1",
+    "pydantic>=2.13.5,<3",
+    "pydantic-settings>=2.15.0,<3",
+    "pyotp>=2.10,<3",
+    "pywebpush>=2.5.0,<3",
+    "segno>=1.6.6,<2",
+    "sqlalchemy[asyncio]>=2.0.40,<2.2",
+    "structlog>=25",
+    "uvicorn>=0.35,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1,<0.29",
+    "mypy==1.18.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "pytest-cov>=7.1.0",
+    "ruff==0.16.6",
+]
+
+[tool.uv]
+package = false
+exclude-newer = "7 days"
+
+[tool.ruff]
+line-length = 110
+target-version = "py315"
+# The hook runs with whatever Python the computer has, not with this project's.
+per-file-target-version = { "hooks/*.py" = "py312" }
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S603"]
+
+[tool.mypy]
+strict = true
+files = ["app", "tests", "hooks"]
+
+[[tool.mypy.overrides]]
+module = ["pywebpush", "py_vapid", "http_ece", "segno"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["app"]
+concurrency = ["greenlet", "thread"]
+omit = ["app/migrations/*"]

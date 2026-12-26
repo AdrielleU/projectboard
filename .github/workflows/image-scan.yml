@@ -1,0 +1,44 @@
+# Build the image and fail on fixable HIGH / CRITICAL vulnerabilities (OS packages + language packages).
+# Called by the CI workflows (workflow_call) and run weekly on its own.
+# Trivy runs from its image pinned by digest; never 0.69.4–0.69.6 (malware, CVE-2026-33634).
+name: Image scan
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "22 6 * * 1" # Mondays 06:22 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: app:scan
+      TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 'Build (fresh base: --pull)'
+        run: docker build --pull -t "$IMAGE" .
+      - name: Smoke test (migrates an empty database and answers its health check)
+        run: |
+          pg=$(awk '/image:.*postgres/ {print $2}' compose.yaml)
+          docker network create smoke
+          docker run -d --name db --network smoke -e POSTGRES_PASSWORD=smoke "$pg"
+          for _ in $(seq 30); do docker exec db pg_isready -q -h 127.0.0.1 && break; sleep 1; done
+          docker run -d --name smoke --network smoke -p 8080:8080 \
+            -e DATABASE_URL=postgresql+asyncpg://postgres:smoke@db:5432/postgres \
+            -e SECRET_KEY="$(openssl rand -base64 32 | tr '+/' '-_')" "$IMAGE"
+          for _ in $(seq 30); do curl -fs http://localhost:8080/healthz && exit 0; sleep 2; done
+          docker logs smoke; exit 1
+      - name: Trivy (fixable HIGH / CRITICAL fail the job; accepted ones in .trivyignore)
+        run: |
+          docker save -o "$RUNNER_TEMP/image.tar" "$IMAGE"
+          docker run --rm -v "$RUNNER_TEMP:/scan" -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" image \
+            --input /scan/image.tar --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --format table

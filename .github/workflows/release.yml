@@ -1,0 +1,66 @@
+# Tag vX.Y.Z -> run CI and the image scan, then publish ghcr.io/OWNER/projectboard:X.Y.Z (+ X.Y) and a GitHub Release.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag, pyproject.toml and compose.yaml name the same version
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          grep -qxF "version = \"$v\"" pyproject.toml
+          grep -qF "ghcr.io/adrielleu/projectboard:$v" compose.yaml
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # GitHub Release
+      packages: write # container registry
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Version from the tag
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          {
+            echo "VERSION=$v"
+            echo "MINOR=${v%.*}"
+            echo "IMG=ghcr.io/${GITHUB_REPOSITORY,,}"
+          } >>"$GITHUB_ENV"
+      - name: Build
+        run: |
+          docker build --pull -t "$IMG:$VERSION" -t "$IMG:$MINOR" \
+            --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" .
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMG:$VERSION"
+          docker push "$IMG:$MINOR"
+          docker inspect --format '{{index .RepoDigests 0}}' "$IMG:$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag

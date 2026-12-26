@@ -1,0 +1,68 @@
+@import 'tailwindcss';
+
+@layer base {
+  body {
+    @apply bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-sky-600 dark:outline-sky-400;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900;
+  }
+  .field {
+    @apply w-full rounded-md border border-stone-400 bg-white px-3 py-2 dark:border-stone-600 dark:bg-stone-950;
+  }
+  .button {
+    @apply rounded-md bg-stone-900 px-4 py-2 font-medium text-white hover:bg-stone-700 disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300;
+  }
+  .prose {
+    @apply flex flex-col gap-3 break-words;
+    ul {
+      @apply list-disc pl-5;
+    }
+    ol {
+      @apply list-decimal pl-5;
+    }
+    a {
+      @apply underline;
+    }
+    h1,
+    h2,
+    h3,
+    h4 {
+      @apply font-semibold;
+    }
+    code {
+      @apply rounded bg-stone-200 px-1 text-sm dark:bg-stone-800;
+    }
+    pre {
+      @apply overflow-x-auto rounded bg-stone-200 p-3 dark:bg-stone-800;
+    }
+    pre code {
+      @apply p-0;
+    }
+    blockquote {
+      @apply border-l-4 border-stone-300 pl-3 dark:border-stone-700;
+    }
+    table {
+      @apply block overflow-x-auto;
+    }
+    th,
+    td {
+      @apply border border-stone-300 px-2 py-1 text-left dark:border-stone-700;
+    }
+  }
+  .muted {
+    @apply text-stone-600 dark:text-stone-400;
+  }
+  .error {
+    @apply text-red-700 dark:text-red-400;
+  }
+}

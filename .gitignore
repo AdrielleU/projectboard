@@ -1,0 +1,47 @@
+# secrets and private notes
+CLAUDE.local.md
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.p12
+credentials/
+secrets/*
+!secrets/README.md
+
+# dependencies, caches, build output
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+coverage/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# local data: never in git (PHI / PII)
+*.csv
+*.xls
+*.xlsx
+*.db
+*.sqlite
+*.sqlite3
+*.log
+data/
+uploads/
+output/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# local tools
+.coverage
+web/coverage/
+*.tsbuildinfo
