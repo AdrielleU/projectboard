@@ -157,6 +157,24 @@ that text, or both will fight over the lamp.
 The hook sends the session ID, its state, the folder's name and the computer's name. Never prompts,
 answers or full paths. It gives up after 1 second, so it can't hold Claude up.
 
+## Let Claude work on tasks
+
+On the board, open **Keys** and create a key for "Claude reads and changes your tasks". Then, on the computer:
+
+```sh
+hooks/connect-computer.py https://BOARD-ADDRESS --tasks      # asks for the key
+```
+
+Every new Claude Code session there can then find, read, add, change and finish tasks and comment on them.
+
+- Claude acts as you: it sees your orgs, with your role in each. It can't delete anything, or touch orgs, people
+  or keys.
+- Its comments show your name and the key's name. Every use of a tool is in the log (`claude_tool`).
+- The key stays in `~/.config/projectboard/tasks-headers.json` (mode 600). For a new key, run it again.
+- `--undo` takes this out too.
+
+Another MCP client: the address is `/api/mcp` (streamable HTTP), with the header `Authorization: Bearer KEY`.
+
 ## Orgs and roles
 
 ```sh
@@ -202,7 +220,7 @@ lamp and imports; what someone may do with tasks is their role in each org.
 To build the image yourself: `podman build --format docker -t ghcr.io/adrielleu/projectboard:VERSION .`, with the
 version from `compose.yaml`. Without `--format docker`, podman leaves out the health check.
 
-**Release:** put the new version in `pyproject.toml`, `uv.lock` (`uv lock`), `web/package.json` and `compose.yaml`,
+**Release:** put the new version in `pyproject.toml`, `uv.lock` (`uv lock`) and `compose.yaml`,
 then push the tag `vX.Y.Z`. GitHub runs every check, publishes the image and makes the release.
 
 ## Security

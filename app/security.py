@@ -143,5 +143,12 @@ async def notice_key(db: Db, authorization: Annotated[str, Header()] = "") -> Ag
     return await key_for(Purpose.NOTICES, db, authorization)
 
 
+async def task_key(db: Db, authorization: Annotated[str, Header()] = "") -> AgentKey:
+    key = await key_for(Purpose.TASKS, db, authorization)
+    await db.commit()  # last_used_at; the tools work in a session of their own
+    return key
+
+
 AgentUser = Annotated[User, Depends(agent_user)]
 NoticeKey = Annotated[AgentKey, Depends(notice_key)]
+TaskKey = Annotated[AgentKey, Depends(task_key)]

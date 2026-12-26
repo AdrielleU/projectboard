@@ -256,7 +256,8 @@ function Comments({ task }: { task: TaskData }) {
         {task.comments.map((comment) => (
           <li key={comment.id} className="card p-3">
             <p className="muted text-sm">
-              {comment.author} · {day(comment.created_at)}
+              {comment.author}
+              {comment.via && ` (Claude, ${comment.via})`} · {day(comment.created_at)}
             </p>
             <Text>{comment.body}</Text>
           </li>

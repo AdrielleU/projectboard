@@ -31,7 +31,7 @@ export type Notify = {
   devices: { id: number; name: string; created_at: string }[]
 }
 export type TestResult = { to: string; problem: string }
-export type Purpose = 'sessions' | 'notices'
+export type Purpose = 'sessions' | 'notices' | 'tasks'
 export type Key = {
   id: number
   name: string
@@ -162,7 +162,13 @@ export type Board = {
   members: Person[]
   labels: string[]
 }
-export type Comment = { id: number; author: string; body: string; created_at: string }
+export type Comment = {
+  id: number
+  author: string
+  via: string | null // the key's name, when Claude wrote it
+  body: string
+  created_at: string
+}
 export type Task = {
   card: Card
   description: string

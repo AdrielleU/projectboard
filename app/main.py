@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app import api, boards, login_api, notices, notify_api
+from app import api, boards, login_api, mcp_api, notices, notify_api
 from app.config import get_settings
 from app.db import Db, engine, sessionmaker
 from app.lamp import Lamp
@@ -52,7 +52,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(app.state.lamp.watch()),
         asyncio.create_task(app.state.notifier.watch()),
     ]
-    yield
+    async with mcp_api.running(app):
+        yield
     for watcher in watchers:
         watcher.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -96,6 +97,7 @@ app.include_router(api.router, prefix="/api")
 app.include_router(boards.router, prefix="/api")
 app.include_router(notices.router, prefix="/api")
 app.include_router(notify_api.router, prefix="/api")
+app.include_router(mcp_api.router, prefix="/api")
 
 if WEB.is_dir():
     app.mount("/assets", StaticFiles(directory=WEB / "assets"))
@@ -103,7 +105,7 @@ if WEB.is_dir():
     @app.get("/{path:path}")
     async def page(path: str) -> FileResponse:
         """The web app handles its own addresses, so every page address gets index.html."""
-        if path.startswith("api/"):
+        if path.startswith(("api/", ".well-known/")):  # Claude looks there for a kind of login we don't have
             raise HTTPException(404, "Not found")
         if path in ROOT_FILES:
             return FileResponse(

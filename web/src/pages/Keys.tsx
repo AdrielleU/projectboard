@@ -5,6 +5,7 @@ import { day } from '../time'
 const PURPOSES: Record<Purpose, string> = {
   sessions: 'Claude sessions on a computer',
   notices: 'Approvals and alerts from an app',
+  tasks: 'Claude reads and changes your tasks',
 }
 
 function KeyRow({ item }: { item: Key }) {
@@ -57,8 +58,9 @@ export function Keys() {
       <div>
         <h1 className="text-xl font-semibold">Keys</h1>
         <p className="muted">
-          A computer or an app uses a key to report to this board. A key can do only what it was
-          made for, never read anything, and it stops after 90 days.
+          A computer or an app uses a key to reach this board. A key can do only what it was made
+          for, and it stops after 90 days. Only a key for tasks can read anything: Claude then sees
+          and changes what you can, but can't delete.
         </p>
       </div>
 

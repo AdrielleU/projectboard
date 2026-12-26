@@ -43,8 +43,15 @@ class Board(BaseHTTPRequestHandler):
         if self.moved_to:
             self.send_response(302)
             self.send_header("Location", self.moved_to)
+        elif self.headers["Authorization"] != f"Bearer {KEY}":
+            self.send_response(401)
+        elif self.path == "/api/mcp":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"jsonrpc": "2.0", "id": 1, "result": {"tools": [{}, {}]}}')
+            return
         else:
-            self.send_response(204 if self.headers["Authorization"] == f"Bearer {KEY}" else 401)
+            self.send_response(204)
         self.end_headers()
 
     def log_message(self, *_: object) -> None:
@@ -61,6 +68,13 @@ def board() -> Iterator[str]:
     server.server_close()
 
 
+CLAUDE = """#!/bin/sh
+printf '%s\\n' "$@" >>"$HOME/claude-calls"
+[ "$2" = add-json ] && [ -e "$HOME/claude-refuses" ] && { echo "not today" >&2; exit 1; }
+exit 0
+"""
+
+
 class Computer:
     def __init__(self, home: Path) -> None:
         self.home = home
@@ -69,9 +83,17 @@ class Computer:
         self.settings.parent.mkdir()
         self.settings.write_text(json.dumps(SETTINGS))
         self.settings.chmod(0o640)
+        self.programs = home / "bin"
+        self.programs.mkdir()
+        (self.programs / "claude").write_text(CLAUDE)
+        (self.programs / "claude").chmod(0o755)
 
     def run(self, *args: str, key: str = KEY) -> subprocess.CompletedProcess[str]:
-        env = os.environ | {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": str(self.settings.parent)}
+        env = os.environ | {
+            "HOME": str(self.home),
+            "CLAUDE_CONFIG_DIR": str(self.settings.parent),
+            "PATH": f"{self.programs}:/usr/bin:/bin",  # never the real claude
+        }
         result = subprocess.run(
             [sys.executable, str(HOOKS / "connect-computer.py"), *args],
             input=key + "\n",
@@ -86,6 +108,10 @@ class Computer:
 
     def now(self) -> Any:
         return json.loads(self.settings.read_text())
+
+    def claude_calls(self) -> list[str]:
+        calls = self.home / "claude-calls"
+        return calls.read_text().splitlines() if calls.exists() else []
 
     def commands(self) -> list[str]:
         return [h["command"] for groups in self.now()["hooks"].values() for g in groups for h in g["hooks"]]
@@ -197,3 +223,42 @@ def test_a_linked_settings_file_stays_a_link(computer: Computer, board: str) -> 
     computer.settings.symlink_to(real)
     assert computer.run(board).returncode == 0
     assert computer.settings.is_symlink() and "board-hook.py" in real.read_text()
+
+
+def test_tasks(computer: Computer, board: str) -> None:
+    before = computer.settings.read_bytes()
+    done = computer.run(board, "--tasks")
+    assert done.returncode == 0 and "offers 2 tools" in done.stdout, done.stderr
+    assert Board.seen[0]["method"] == "tools/list"
+    assert computer.settings.read_bytes() == before
+
+    calls = computer.claude_calls()
+    assert not any(KEY in call for call in calls)  # other users of the computer can see command lines
+    entry = json.loads(calls[-1])
+    assert calls[-6:-1] == ["mcp", "add-json", "--scope", "user", "projectboard"]
+    assert entry["url"] == f"{board}/api/mcp"
+    # What Claude gets when it runs the helper.
+    helper = subprocess.run(["/bin/sh", "-c", entry["headersHelper"]], capture_output=True, check=True)
+    assert json.loads(helper.stdout) == {"Authorization": f"Bearer {KEY}"}
+    [saved] = computer.saved.iterdir()
+    assert saved.stat().st_mode & 0o777 == 0o600
+
+    undone = computer.run("--undo")
+    assert undone.returncode == 0 and "projectboard is out of Claude" in undone.stdout
+    assert computer.claude_calls()[-5:] == ["mcp", "remove", "--scope", "user", "projectboard"]
+    assert list(computer.saved.iterdir()) == []
+
+
+def test_tasks_that_fail(computer: Computer, board: str) -> None:
+    wrong = computer.run(board, "--tasks", key="pb_wrong")
+    assert wrong.returncode == 1 and "Claude reads and changes" in wrong.stderr
+    assert not computer.saved.exists() and computer.claude_calls() == []
+    assert "address only" in computer.run(board, "--tasks", "--replace", "x").stderr
+
+    (computer.home / "claude-refuses").touch()
+    refused = computer.run(board, "--tasks")
+    assert refused.returncode == 1 and "not today" in refused.stderr
+
+    (computer.programs / "claude").unlink()
+    missing = computer.run(board, "--tasks")
+    assert missing.returncode == 1 and "Can't find the claude command" in missing.stderr

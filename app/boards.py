@@ -154,6 +154,7 @@ class BoardOut(BaseModel):
 class CommentOut(BaseModel):
     id: int
     author: str
+    via: str | None  # the name of the key, when Claude wrote it for the author
     body: str
     created_at: datetime
 
@@ -530,11 +531,19 @@ async def delete_status(status_id: int, user: CurrentUser, db: Db) -> None:
 
 
 # ---- tasks ----
+Priority = Annotated[int, Field(ge=0, le=5)]
+Labels = Annotated[list[Annotated[OneLine, Field(min_length=1, max_length=50)]], Field(max_length=20)]
+
+
 class TaskIn(BaseModel):
     title: OneLine = Field(min_length=1, max_length=500)
     description: ManyLines = Field(default="", max_length=50_000)
     status_id: int | None = None  # the first column
     parent_id: int | None = None
+    priority: Priority = 0
+    due_on: date | None = None
+    assignee: str | None = None
+    labels: Labels = []
 
 
 class TaskPatch(BaseModel):
@@ -543,10 +552,10 @@ class TaskPatch(BaseModel):
     title: OneLine = Field(default="", min_length=1, max_length=500)
     description: ManyLines = Field(default="", max_length=50_000)
     is_objective: bool = False
-    priority: int = Field(default=0, ge=0, le=5)
+    priority: Priority = 0
     due_on: date | None = None
     assignee: str | None = None
-    labels: list[Annotated[OneLine, Field(min_length=1, max_length=50)]] = Field(default=[], max_length=20)
+    labels: Labels = []
 
 
 class Move(BaseModel):
@@ -564,6 +573,17 @@ async def set_labels(db: AsyncSession, task: Task, org_id: int, names: list[str]
         )
     rows = await db.scalars(select(Label).where(Label.org_id == org_id, func.lower(Label.name).in_(wanted)))
     task.labels = list(rows)
+
+
+async def set_assignee(db: AsyncSession, task: Task, org_id: int, username: str | None) -> None:
+    member = await db.scalar(
+        select(User.id)
+        .join(OrgMember, OrgMember.user_id == User.id)
+        .where(OrgMember.org_id == org_id, User.username == username)
+    )
+    if username is not None and member is None:
+        raise HTTPException(400, "Only people in this org can be assigned")
+    task.assignee_id = member
 
 
 @router.post("/projects/{project_id}/tasks", status_code=201)
@@ -584,10 +604,14 @@ async def create_task(project_id: int, body: TaskIn, user: CurrentUser, db: Db) 
         parent_id=body.parent_id,
         title=body.title,
         description=body.description,
+        priority=body.priority,
+        due_on=body.due_on,
         position=(last or 0) + 1,
         created_by_id=user.id,
         done_at=now() if status.is_done else None,
     )
+    await set_labels(db, task, project.org_id, body.labels)
+    await set_assignee(db, task, project.org_id, body.assignee)
     db.add(task)
     await db.commit()
     return Created(id=task.id)
@@ -621,6 +645,7 @@ async def get_task(task_id: int, user: CurrentUser, db: Db) -> TaskOut:
             CommentOut(
                 id=c.id,
                 author=c.author.name if c.author else "Deleted user",
+                via=c.via,
                 body=c.body,
                 created_at=c.created_at,
             )
@@ -638,15 +663,7 @@ async def change_task(task_id: int, body: TaskPatch, user: CurrentUser, db: Db) 
     if "labels" in changes:
         await set_labels(db, task, project.org_id, changes.pop("labels"))
     if "assignee" in changes:
-        username = changes.pop("assignee")
-        member = await db.scalar(
-            select(User.id)
-            .join(OrgMember, OrgMember.user_id == User.id)
-            .where(OrgMember.org_id == project.org_id, User.username == username)
-        )
-        if username is not None and member is None:
-            raise HTTPException(400, "Only people in this org can be assigned")
-        task.assignee_id = member
+        await set_assignee(db, task, project.org_id, changes.pop("assignee"))
     for field, value in changes.items():
         setattr(task, field, value)
     task.updated_at = now()
@@ -701,11 +718,17 @@ class CommentIn(BaseModel):
     body: ManyLines = Field(min_length=1, max_length=20_000)
 
 
-@router.post("/tasks/{task_id}/comments", status_code=201)
-async def add_comment(task_id: int, body: CommentIn, user: CurrentUser, db: Db) -> Created:
+async def comment_on(
+    db: AsyncSession, user: User, task_id: int, body: CommentIn, via: str | None = None
+) -> Created:
     task, _, _ = await task_for(db, user, task_id, Role.WRITE)
-    comment = Comment(task_id=task_id, author_id=user.id, body=body.body)
+    comment = Comment(task_id=task_id, author_id=user.id, via=via, body=body.body)
     db.add(comment)
     task.updated_at = now()
     await db.commit()
     return Created(id=comment.id)
+
+
+@router.post("/tasks/{task_id}/comments", status_code=201)
+async def add_comment(task_id: int, body: CommentIn, user: CurrentUser, db: Db) -> Created:
+    return await comment_on(db, user, task_id, body)

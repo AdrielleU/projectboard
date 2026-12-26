@@ -70,10 +70,11 @@ class RecoveryCode(Base):
 class Purpose(StrEnum):
     SESSIONS = "sessions"  # a computer reports its Claude sessions
     NOTICES = "notices"  # an app reports approvals and alerts
+    TASKS = "tasks"  # Claude reads and changes tasks, with the rights of the key's owner
 
 
 class AgentKey(Base):
-    """A key that lets a computer or an app report one kind of thing. It can do nothing else."""
+    """A key that lets a computer, an app or Claude do one kind of thing. It can do nothing else."""
 
     __tablename__ = "agent_keys"
 
@@ -274,6 +275,7 @@ class Comment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    via: Mapped[str | None] = mapped_column(String(100))  # the key's name, when Claude wrote it
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     author: Mapped[User | None] = relationship()

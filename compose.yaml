@@ -23,7 +23,7 @@ services:
 
   app: # one container only: the lamp and the wrong-password limit keep their state in memory
     profiles: [app]
-    image: ghcr.io/adrielleu/projectboard:0.2.0
+    image: ghcr.io/adrielleu/projectboard:0.3.0
     container_name: projectboard-app
     restart: unless-stopped
     environment:

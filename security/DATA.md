@@ -15,7 +15,7 @@ Reviewed: 2026-12-25
 | Push address and keys of a browser | confidential | the browser | Postgres | the server admin | until removed, or the browser stops accepting messages |
 | Messages waiting to be sent: a title and up to 5 lines | internal | the app | Postgres | the server admin | until sent, at most about a day |
 | Mail password, push signing key, `SECRET_KEY` | confidential | `.env` | the server's environment | the server admin | until replaced |
-| Projects, tasks, comments | internal | the people in the org, Vikunja import | Postgres | the people in the org | until deleted |
+| Projects, tasks, comments | internal | the people in the org and their Claude sessions, Vikunja import | Postgres | the people in the org, and Claude with a tasks key | until deleted |
 | Vikunja export (`data/vikunja.json`) | internal | `app/importer.py fetch` | local file, mode 600, not in git | who runs the import | delete after the import |
 | App logs | internal | the app | container log | the server admin | as your container runtime keeps them |
 
@@ -39,6 +39,7 @@ in it opens the authenticator secrets.
 |---|---|
 | Gmail (SMTP), when set up | the person's address, and the title and lines of the message: titles of approvals, alerts and tasks |
 | Push services of Google, Mozilla, Apple and Microsoft, when a person turns push on | a push address, the board's address, and a message encrypted for that browser only |
+| Anthropic, when a person connects Claude to the tasks | the tasks, comments and usernames that Claude reads for that person |
 
 ## Rules for this project
 - No health data in tasks or comments: this app is not built for it.
