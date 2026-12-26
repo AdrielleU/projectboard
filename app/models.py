@@ -68,13 +68,13 @@ class RecoveryCode(Base):
 
 
 class Purpose(StrEnum):
-    SESSIONS = "sessions"  # a computer reports its Claude sessions
+    SESSIONS = "sessions"  # a computer reports its Claude sessions, and nothing else
     NOTICES = "notices"  # an app reports approvals and alerts
-    TASKS = "tasks"  # Claude reads and changes tasks, with the rights of the key's owner
+    TASKS = "tasks"  # the same, and Claude reads and changes tasks with the rights of the key's owner
 
 
 class AgentKey(Base):
-    """A key that lets a computer, an app or Claude do one kind of thing. It can do nothing else."""
+    """A key that lets a computer or an app in, for its purpose only."""
 
     __tablename__ = "agent_keys"
 

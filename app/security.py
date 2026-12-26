@@ -116,7 +116,7 @@ async def admin_user(user: CurrentUser) -> User:
 AdminUser = Annotated[User, Depends(admin_user)]
 
 
-async def key_for(purpose: Purpose, db: AsyncSession, authorization: str) -> AgentKey:
+async def key_for(purposes: set[Purpose], db: AsyncSession, authorization: str) -> AgentKey:
     scheme, _, token = authorization.partition(" ")
     key = None
     if scheme.lower() == "bearer" and token:
@@ -125,26 +125,27 @@ async def key_for(purpose: Purpose, db: AsyncSession, authorization: str) -> Age
         reason = "unknown"
     elif key.expires_at <= now():
         reason = "expired"
-    elif key.purpose != purpose:
+    elif key.purpose not in purposes:
         reason = "made for something else"
     else:
         if key.last_used_at is None or now() - key.last_used_at > timedelta(minutes=1):
             await db.execute(update(AgentKey).where(AgentKey.id == key.id).values(last_used_at=now()))
         return key
-    log.warning("key_refused", reason=reason, key_id=key.id if key else None, wanted=purpose)
+    log.warning("key_refused", reason=reason, key_id=key.id if key else None, wanted=sorted(purposes))
     raise HTTPException(401, "This key is missing, wrong, expired, revoked or made for something else")
 
 
 async def agent_user(db: Db, authorization: Annotated[str, Header()] = "") -> User:
-    return (await key_for(Purpose.SESSIONS, db, authorization)).user
+    # One key per computer is enough: the one that opens the tasks also reports the sessions.
+    return (await key_for({Purpose.SESSIONS, Purpose.TASKS}, db, authorization)).user
 
 
 async def notice_key(db: Db, authorization: Annotated[str, Header()] = "") -> AgentKey:
-    return await key_for(Purpose.NOTICES, db, authorization)
+    return await key_for({Purpose.NOTICES}, db, authorization)
 
 
 async def task_key(db: Db, authorization: Annotated[str, Header()] = "") -> AgentKey:
-    key = await key_for(Purpose.TASKS, db, authorization)
+    key = await key_for({Purpose.TASKS}, db, authorization)
     await db.commit()  # last_used_at; the tools work in a session of their own
     return key
 

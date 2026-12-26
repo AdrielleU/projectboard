@@ -2,30 +2,26 @@
 """Connect the Claude Code sessions on this computer to the project board.
 
 USAGE
-  connect-computer.py https://BOARD-ADDRESS             report the sessions, or give this computer a new key
-  connect-computer.py https://BOARD-ADDRESS --tasks     let Claude read and change your tasks, or a new key
-  connect-computer.py --undo                            put everything back
+  connect-computer.py https://BOARD-ADDRESS     connect, or give this computer a new key
+  connect-computer.py --undo                    put everything back
   --replace TEXT      also take out every other hook whose command contains TEXT, for example the hooks of
                       a lamp script that would fight the board over the lamp
   --settings FILE     another Claude settings file (default: settings.json in CLAUDE_CONFIG_DIR, or ~/.claude)
 
-REPORT THE SESSIONS
-  First make a key on the board: Keys, "Claude sessions on a computer". This asks for it and does not show it.
-  1. sends one test report. If the board does not accept it, nothing is changed
-  2. saves the address and the key in ~/.config/projectboard/hook.json (mode 600)
-  3. keeps a copy of the Claude settings next to them, then adds the board's hooks. Every other hook
-     and setting stays, except what --replace names.
-
-TASKS
-  First make a key on the board: Keys, "Claude reads and changes your tasks". This asks for it and
+CONNECT
+  First make a key on the board, under Keys. "Claude: sessions and tasks" does everything below. With
+  "Claude: sessions only", Claude can't see your tasks, and step 4 is left out. This asks for the key and
   does not show it.
-  1. asks the board for its tools. If the board does not accept the key, nothing is changed
-  2. saves the key in ~/.config/projectboard/tasks-headers.json (mode 600); Claude reads it there
-  3. adds the board to Claude for all your projects, with "claude mcp add-json". The key is not in there
+  1. sends one test report. If the board does not accept it, nothing is changed
+  2. saves the address and the key in ~/.config/projectboard (mode 600)
+  3. keeps a copy of the Claude settings next to them, then adds the board's hooks, which report the sessions.
+     Every other hook and setting stays, except what --replace names
+  4. adds the board to Claude for all your projects, with "claude mcp add-json", so that it can work on your
+     tasks. The key is not in there: Claude reads it from the saved file
 
 UNDO
   Takes out the board's hooks, puts the replaced ones back, takes the board out of Claude and deletes the
-  saved keys. Revoke the keys on the board too.
+  saved key. Revoke the key on the board too.
 
 It never talks to the lamp. Python 3.12 or newer, standard library only. Exit code 0 or 1.
 """
@@ -48,9 +44,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
-CONFIG = Path("~/.config/projectboard/hook.json").expanduser()  # board-hook.py reads it
+CONFIG = Path("~/.config/projectboard/hook.json").expanduser()  # address and key; board-hook.py reads it
 REPLACED = CONFIG.with_name("replaced-hooks.json")  # what --undo puts back
-TASKS = CONFIG.with_name("tasks-headers.json")  # Claude reads it, see connect_tasks
+TASKS = CONFIG.with_name("tasks-headers.json")  # the key again, as Claude needs it
 SERVER = "projectboard"  # the board's name in Claude's list of MCP servers
 
 Hooks = dict[str, list[dict[str, Any]]]
@@ -84,10 +80,23 @@ def test_report(url: str, key: str) -> None:
         "project": "test",
         "host": socket.gethostname(),
     }
-    post(url, "/api/session-events", key, body, 204, "Claude sessions on a computer")
+    if post(url, "/api/session-events", key, body, 204) is None:
+        raise Problem('The board refused the key. Make one for "Claude: sessions and tasks".')
 
 
-def post(url: str, path: str, key: str, body: dict[str, Any], expected: int, purpose: str) -> bytes:
+def count_tools(url: str, key: str) -> int:
+    """What Claude can do with tasks. 0: this key is for sessions only."""
+    text = post(url, "/api/mcp", key, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, 200)
+    if text is None:
+        return 0
+    try:
+        return len(json.loads(text)["result"]["tools"])
+    except (ValueError, KeyError, TypeError):
+        raise Problem(f"{url} did not answer like the board does. Is the address right?") from None
+
+
+def post(url: str, path: str, key: str, body: dict[str, Any], expected: int) -> bytes | None:
+    """The answer, or None when the key may not do this."""
     request = urllib.request.Request(  # noqa: S310  # checked in board_address
         url + path,
         data=json.dumps(body).encode(),
@@ -106,19 +115,12 @@ def post(url: str, path: str, key: str, body: dict[str, Any], expected: int, pur
     except (OSError, ValueError) as error:
         raise Problem(f"Can't reach the board at {url}: {error}") from None
     if status == 401:
-        raise Problem(f'The board refused the key. Make one for "{purpose}".')
+        return None
     if status != expected:
         raise Problem(
             f"{url} answered {status}, unlike the board. Is the address right and the board up to date?"
         )
     return text
-
-
-def ask_key() -> str:
-    key = getpass.getpass("Key from the board (not shown): ").strip()
-    if not key.startswith("pb_") or not key.isascii() or not key.isprintable() or " " in key:
-        raise Problem("A key starts with pb_ and has no spaces")
-    return key
 
 
 # ---- the settings ----
@@ -207,8 +209,11 @@ def connect(url: str, path: Path, replace: str) -> None:
     url = board_address(url)
     before = path.read_bytes() if path.exists() else b""
     settings = read_settings(path)
-    key = ask_key()
+    key = getpass.getpass("Key from the board (not shown): ").strip()
+    if not key.startswith("pb_") or not key.isascii() or not key.isprintable() or " " in key:
+        raise Problem("A key starts with pb_ and has no spaces")
     test_report(url, key)
+    tools = count_tools(url, key)
     print("The board accepted a test report.")
 
     hooks: Hooks = settings["hooks"]
@@ -223,9 +228,14 @@ def connect(url: str, path: Path, replace: str) -> None:
         write_private(REPLACED, earlier)
     if settings == json.loads(before):
         print("The hooks were there already. The key is saved.")
-        return
-    save_settings(path, settings, before)
-    print(f"  {count(new)} board hooks in, {count(old)} other hooks out")
+    else:
+        save_settings(path, settings, before)
+        print(f"  {count(new)} board hooks in, {count(old)} other hooks out")
+    if tools:
+        connect_tasks(url, key)
+    else:
+        leave_tasks()
+        print("This key is for sessions only: Claude can't see your tasks.")
 
 
 def claude(*args: str) -> subprocess.CompletedProcess[str]:
@@ -235,25 +245,22 @@ def claude(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run([program, "mcp", *args], capture_output=True, text=True, timeout=60)  # noqa: S603
 
 
-def connect_tasks(url: str) -> None:
-    url = board_address(url)
-    key = ask_key()
-    question = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
-    text = post(url, "/api/mcp", key, question, 200, "Claude reads and changes your tasks")
-    try:
-        tools = json.loads(text)["result"]["tools"]
-    except (ValueError, KeyError, TypeError):
-        raise Problem(f"{url} did not answer like the board does. Is the address right?") from None
-    print(f"The board accepted the key and offers {len(tools)} tools.")
-
+def connect_tasks(url: str, key: str) -> None:
     # The key stays in this file: Claude runs the helper each time it connects.
     write_private(TASKS, {"Authorization": f"Bearer {key}"})
     entry = {"type": "http", "url": url + "/api/mcp", "headersHelper": f"cat {shlex.quote(str(TASKS))}"}
     claude("remove", "--scope", "user", SERVER)  # from an earlier time; fails if there is none
     added = claude("add-json", "--scope", "user", SERVER, json.dumps(entry))
     if added.returncode:
-        raise Problem(f"The key is saved, but Claude did not take the board: {added.stderr.strip()}")
-    print(f"Claude knows the board as {SERVER}. Sessions that are open now see it after a restart.")
+        raise Problem(f"The sessions report, but Claude did not take the tasks: {added.stderr.strip()}")
+    print(f"Claude can work on your tasks, as {SERVER}. Sessions that are open now see it after a restart.")
+
+
+def leave_tasks() -> None:
+    if TASKS.exists():
+        TASKS.unlink()  # first: without the key Claude can't get in, whatever happens next
+        gone = claude("remove", "--scope", "user", SERVER)
+        print(f"{SERVER} is out of Claude." if not gone.returncode else gone.stderr.strip())
 
 
 def undo(path: Path) -> None:
@@ -268,13 +275,10 @@ def undo(path: Path) -> None:
         print(f"  {count(board)} board hooks out, {count(old)} replaced hooks back in")
     else:
         print("There are no board hooks in the Claude settings.")
-    if TASKS.exists():
-        TASKS.unlink()  # first: without the key Claude can't get in, whatever happens next
-        gone = claude("remove", "--scope", "user", SERVER)
-        print(f"{SERVER} is out of Claude." if not gone.returncode else gone.stderr.strip())
     CONFIG.unlink(missing_ok=True)
     REPLACED.unlink(missing_ok=True)
-    print("No key is left on this computer. Revoke them on the board too, under Keys.")
+    leave_tasks()
+    print("The key is gone from this computer. Revoke it on the board too, under Keys.")
     if old:
         print("If those hooks drive the lamp, clear LAMP_IP on the board, or both will fight over it.")
 
@@ -285,21 +289,16 @@ def main() -> int:
     )
     parser.add_argument("url", nargs="?")
     parser.add_argument("--undo", action="store_true")
-    parser.add_argument("--tasks", action="store_true")
     parser.add_argument("--replace", metavar="TEXT", default="")
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
     parser.add_argument("--settings", type=Path, default=folder / "settings.json")
     args = parser.parse_args()
     if bool(args.url) == args.undo:
         parser.error("give the board's address, or --undo")
-    if args.tasks and (args.undo or args.replace):
-        parser.error("--tasks goes with the board's address only")
     try:
         path = args.settings.resolve()  # a link stays a link
         if args.undo:
             undo(path)
-        elif args.tasks:
-            connect_tasks(args.url)
         else:
             connect(args.url, path, args.replace)
     except (Problem, OSError) as error:

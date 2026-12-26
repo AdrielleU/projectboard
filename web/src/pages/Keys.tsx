@@ -3,9 +3,10 @@ import { api, type Key, keysQuery, type NewKey, type Purpose } from '../api'
 import { day } from '../time'
 
 const PURPOSES: Record<Purpose, string> = {
-  sessions: 'Claude sessions on a computer',
+  // The first one is chosen at the start.
+  tasks: 'Claude: sessions and tasks',
+  sessions: 'Claude: sessions only',
   notices: 'Approvals and alerts from an app',
-  tasks: 'Claude reads and changes your tasks',
 }
 
 function KeyRow({ item }: { item: Key }) {
@@ -58,9 +59,9 @@ export function Keys() {
       <div>
         <h1 className="text-xl font-semibold">Keys</h1>
         <p className="muted">
-          A computer or an app uses a key to reach this board. A key can do only what it was made
-          for, and it stops after 90 days. Only a key for tasks can read anything: Claude then sees
-          and changes what you can, but can't delete.
+          A computer or an app uses a key to reach this board. One key per computer or app is
+          enough, and it stops after 90 days. With “sessions and tasks”, Claude reports its sessions
+          and works on the tasks you can see, but can&apos;t delete them. The others only report.
         </p>
       </div>
 

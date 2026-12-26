@@ -68,6 +68,12 @@ async def test_connecting(sign_in: SignIn, new_client: NewClient) -> None:
         bearer = {"Authorization": f"Bearer {right}"}
         assert (await new_client().get("/api/orgs", headers=bearer)).status_code == 401
         assert (await new_client().post("/api/keys", json={"name": "x"}, headers=bearer)).status_code == 401
+        notice = {"ref": "r", "kind": "alert", "title": "t"}
+        assert (await new_client().put("/api/notices", json=notice, headers=bearer)).status_code == 401
+        # Except for the sessions, so that a computer needs one key.
+        event = {"session_id": "s1", "state": "working", "project": "demo", "host": "pc"}
+        assert (await new_client().post("/api/session-events", json=event, headers=bearer)).status_code == 204
+        assert [s["session_id"] for s in await ok(ada.get("/api/sessions"))] == ["s1"]
         assert (await new_client().get("/api/mcp", headers=bearer)).status_code == 405
         from_elsewhere = bearer | {"Origin": "https://evil.example"}
         assert (await new_client().post("/api/mcp", json={}, headers=from_elsewhere)).status_code == 403

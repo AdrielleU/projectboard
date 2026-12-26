@@ -6,7 +6,7 @@ Reviewed: 2026-12-25
 - Logins and agent keys, who works on what, tasks and comments
 
 ## Entry points
-- Web app and `/api` (login cookie), `/api/session-events` (sessions key),
+- Web app and `/api` (login cookie), `/api/session-events` (sessions or tasks key),
   `/api/notices` and `/api/alertmanager` (notices key), `/api/mcp` (tasks key), `app/cli.py` on the server
 
 ## Trust boundaries
@@ -23,7 +23,7 @@ Reviewed: 2026-12-25
 | Stolen cookie | HttpOnly, Secure, SameSite=Strict, ends after 12 hours, dead after sign-out |
 | Another website acts with your login | SameSite=Strict and an Origin check |
 | Leaked sessions or notices key | reports one kind of thing and reads nothing, expires within 90 days, can be revoked, stored as a hash |
-| Leaked tasks key | reads and changes its owner's tasks until it is revoked or expires; can't delete, make keys or sign in; kept in a private file, not in Claude's settings or on a command line |
+| Leaked tasks key | reports sessions, and reads and changes its owner's tasks, until it is revoked or expires; can't delete, make keys or sign in; kept in a private file, not in Claude's settings or on a command line |
 | Text in a task tells Claude to do something harmful | Claude is told that task text is data; no tool deletes; every use is logged with the key; comments name the key |
 | One person sees another's data | every query filters by the signed-in user, with tests |
 | Someone acts on an org they are not in, or above their role | one access check for all requests, `test_roles` tries each one per role |
@@ -32,6 +32,7 @@ Reviewed: 2026-12-25
 | Script injection through a name, task or comment | React escapes text, Markdown drops HTML; strict Content-Security-Policy |
 
 ## Open risks
+- One tasks key per computer does two jobs. A second key would add nothing there: both would be in the same folder.
 - A tasks key covers all orgs of its owner. Someone who wants less makes the key with an account that is in fewer orgs.
 - Until a new person's first sign-in, their password alone is enough to set up the second step.
 - Codes can be phished: a fake login page could pass one on at once. Passkeys would stop that.

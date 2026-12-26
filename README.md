@@ -140,9 +140,9 @@ test. It stays quiet on purpose:
 
 The lamp switch does not change email or push.
 
-## Report Claude sessions
+## Connect Claude Code
 
-On the board, open **Keys** and create a key for the computer. Then, on that computer:
+On the board, open **Keys** and create one key for the computer. Then, on that computer:
 
 ```sh
 hooks/connect-computer.py https://BOARD-ADDRESS      # asks for the key
@@ -151,27 +151,21 @@ hooks/connect-computer.py https://BOARD-ADDRESS      # asks for the key
 It sends a test report, keeps a copy of the Claude settings and adds the board's hooks. If the test fails,
 nothing changes. `--undo` puts everything back. For a new key, run it again.
 
-Do you already have hooks that drive the lamp? Add `--replace TEXT` to take out every hook whose command contains
-that text, or both will fight over the lamp.
+| Key | Claude |
+|---|---|
+| Claude: sessions and tasks | reports its sessions, and works on your tasks |
+| Claude: sessions only | reports its sessions; for a computer that should not see your tasks |
 
-The hook sends the session ID, its state, the folder's name and the computer's name. Never prompts,
-answers or full paths. It gives up after 1 second, so it can't hold Claude up.
+**Sessions.** The hook sends the session ID, its state, the folder's name and the computer's name. Never prompts,
+answers or full paths. It gives up after 1 second, so it can't hold Claude up. Do you already have hooks that drive
+the lamp? Add `--replace TEXT` to take out every hook whose command contains that text, or both will fight over it.
 
-## Let Claude work on tasks
-
-On the board, open **Keys** and create a key for "Claude reads and changes your tasks". Then, on the computer:
-
-```sh
-hooks/connect-computer.py https://BOARD-ADDRESS --tasks      # asks for the key
-```
-
-Every new Claude Code session there can then find, read, add, change and finish tasks and comment on them.
+**Tasks.** Every new Claude Code session can find, read, add, change and finish tasks and comment on them.
 
 - Claude acts as you: it sees your orgs, with your role in each. It can't delete anything, or touch orgs, people
   or keys.
 - Its comments show your name and the key's name. Every use of a tool is in the log (`claude_tool`).
-- The key stays in `~/.config/projectboard/tasks-headers.json` (mode 600). For a new key, run it again.
-- `--undo` takes this out too.
+- The key stays in `~/.config/projectboard` (mode 600), not in Claude's settings.
 
 Another MCP client: the address is `/api/mcp` (streamable HTTP), with the header `Authorization: Bearer KEY`.
 

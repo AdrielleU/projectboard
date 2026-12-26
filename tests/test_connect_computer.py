@@ -14,6 +14,7 @@ import pytest
 
 HOOKS = Path(__file__).parent.parent / "hooks"
 KEY = "pb_right-key"
+SESSIONS_ONLY = "pb_sessions-only"
 
 LAMP: dict[str, Any] = {
     "type": "command",
@@ -39,13 +40,20 @@ class Board(BaseHTTPRequestHandler):
     moved_to = ""
 
     def do_POST(self) -> None:
-        self.seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        tasks = self.path == "/api/mcp"
+        if not tasks:
+            self.seen.append(body)
         if self.moved_to:
             self.send_response(302)
             self.send_header("Location", self.moved_to)
-        elif self.headers["Authorization"] != f"Bearer {KEY}":
+        elif self.headers["Authorization"] not in (
+            f"Bearer {KEY}",
+            *[f"Bearer {SESSIONS_ONLY}"] * (not tasks),
+        ):
             self.send_response(401)
-        elif self.path == "/api/mcp":
+        elif tasks:
+            assert body["method"] == "tools/list"
             self.send_response(200)
             self.end_headers()
             self.wfile.write(b'{"jsonrpc": "2.0", "id": 1, "result": {"tools": [{}, {}]}}')
@@ -226,12 +234,8 @@ def test_a_linked_settings_file_stays_a_link(computer: Computer, board: str) -> 
 
 
 def test_tasks(computer: Computer, board: str) -> None:
-    before = computer.settings.read_bytes()
-    done = computer.run(board, "--tasks")
-    assert done.returncode == 0 and "offers 2 tools" in done.stdout, done.stderr
-    assert Board.seen[0]["method"] == "tools/list"
-    assert computer.settings.read_bytes() == before
-
+    done = computer.run(board)
+    assert done.returncode == 0 and "Claude can work on your tasks" in done.stdout, done.stderr
     calls = computer.claude_calls()
     assert not any(KEY in call for call in calls)  # other users of the computer can see command lines
     entry = json.loads(calls[-1])
@@ -240,8 +244,7 @@ def test_tasks(computer: Computer, board: str) -> None:
     # What Claude gets when it runs the helper.
     helper = subprocess.run(["/bin/sh", "-c", entry["headersHelper"]], capture_output=True, check=True)
     assert json.loads(helper.stdout) == {"Authorization": f"Bearer {KEY}"}
-    [saved] = computer.saved.iterdir()
-    assert saved.stat().st_mode & 0o777 == 0o600
+    assert {file.stat().st_mode & 0o777 for file in computer.saved.iterdir()} == {0o600}
 
     undone = computer.run("--undo")
     assert undone.returncode == 0 and "projectboard is out of Claude" in undone.stdout
@@ -249,16 +252,24 @@ def test_tasks(computer: Computer, board: str) -> None:
     assert list(computer.saved.iterdir()) == []
 
 
-def test_tasks_that_fail(computer: Computer, board: str) -> None:
-    wrong = computer.run(board, "--tasks", key="pb_wrong")
-    assert wrong.returncode == 1 and "Claude reads and changes" in wrong.stderr
-    assert not computer.saved.exists() and computer.claude_calls() == []
-    assert "address only" in computer.run(board, "--tasks", "--replace", "x").stderr
+def test_a_key_for_sessions_only(computer: Computer, board: str) -> None:
+    done = computer.run(board, key=SESSIONS_ONLY)
+    assert done.returncode == 0 and "can't see your tasks" in done.stdout
+    assert computer.claude_calls() == []
+    assert [file.name for file in computer.saved.iterdir()] == ["hook.json"]
+    # From everything to sessions only: the stronger key does not stay behind.
+    computer.run(board)
+    assert (computer.saved / "tasks-headers.json").exists()
+    assert "out of Claude" in computer.run(board, key=SESSIONS_ONLY).stdout
+    assert [file.name for file in computer.saved.iterdir()] == ["hook.json"]
 
+
+def test_claude_does_not_take_the_tasks(computer: Computer, board: str) -> None:
     (computer.home / "claude-refuses").touch()
-    refused = computer.run(board, "--tasks")
+    refused = computer.run(board)
     assert refused.returncode == 1 and "not today" in refused.stderr
+    assert "10 board hooks in" in refused.stdout  # the sessions report all the same
 
     (computer.programs / "claude").unlink()
-    missing = computer.run(board, "--tasks")
+    missing = computer.run(board)
     assert missing.returncode == 1 and "Can't find the claude command" in missing.stderr
