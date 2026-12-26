@@ -43,6 +43,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
       - "127.0.0.1:${APP_PORT:-22210}:8080"
+    healthcheck: # here too: podman ignores the one inside a downloaded image
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4)"]
+      interval: 5m
+      timeout: 5s
+      start_period: 30s
     depends_on:
       db:
         condition: service_healthy
