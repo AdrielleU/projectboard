@@ -66,14 +66,18 @@ async def test_first_sign_in(ada: AsyncClient, new_client: NewClient) -> None:
 
 async def test_signing_in_with_a_code(ada: AsyncClient, new_client: NewClient) -> None:
     totp, _ = await set_up(ada)
+    # Not from the clock: a new code can start at any moment, also between two lines here.
+    async with engine().begin() as db:
+        step = await db.scalar(text("SELECT totp_step FROM users"))
+    used, fresh = totp.at(step * mfa.STEP), totp.at((step + 1) * mfa.STEP)
     client = new_client()
     assert (await enter(client)).json() == {"next": "code"}
     assert "projectboard_login" not in client.cookies
-    assert (await enter(client, totp.now())).status_code == 401  # used during the set-up
-    assert (await enter(client, later(totp), password="wrong password")).status_code == 401
-    assert (await enter(client, later(totp))).json() == {"next": "board"}
+    assert (await enter(client, used)).status_code == 401  # used during the set-up
+    assert (await enter(client, fresh, password="wrong password")).status_code == 401
+    assert (await enter(client, fresh)).json() == {"next": "board"}
     assert (await client.get("/api/me")).json()["mfa_ready"] is True
-    assert (await enter(new_client(), later(totp))).status_code == 401  # the same code again
+    assert (await enter(new_client(), fresh)).status_code == 401  # the same code again
 
 
 async def test_one_code_works_for_one_of_two_at_once(ada: AsyncClient, new_client: NewClient) -> None:
