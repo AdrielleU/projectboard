@@ -121,6 +121,10 @@ lamp. A deadline counts on its day (tasks assigned to you or to nobody), from 08
 or the lamp would never rest. A session that is silent for `SESSION_STALE_MINUTES` no longer counts. With the
 switch off, nothing is sent and the lamp keeps its last colour; the board still shows the current state.
 
+From a connected computer (below), the same switch: `hooks/lamp.py off`, `on` or `status`. It needs an admin's key
+for sessions and tasks. Your own scripts can do it too: `PUT /api/lamp` with `{"enabled": false}` and the header
+`Authorization: Bearer KEY`.
+
 ## The status page
 
 With `STATUS_PAGE=true` in `.env`, `/status` shows the current state in big letters with its colour, without

@@ -15,9 +15,9 @@ from app.models import AgentKey, ClaudeSession, LampSwitch, Purpose, State
 from app.notify import key_ending
 from app.schema import OneLine, Out
 from app.security import (
-    AdminUser,
     AgentUser,
     CurrentUser,
+    LampAdmin,
     now,
     token_hash,
 )
@@ -111,12 +111,12 @@ async def lamp_view(request: Request, db: Db) -> LampOut:
 
 
 @router.get("/lamp")
-async def get_lamp(_: AdminUser, request: Request, db: Db) -> LampOut:
+async def get_lamp(_: LampAdmin, request: Request, db: Db) -> LampOut:
     return await lamp_view(request, db)
 
 
 @router.put("/lamp")
-async def set_lamp(body: LampIn, user: AdminUser, request: Request, db: Db) -> LampOut:
+async def set_lamp(body: LampIn, user: LampAdmin, request: Request, db: Db) -> LampOut:
     await db.execute(
         insert(LampSwitch)
         .values(id=1, enabled=body.enabled)

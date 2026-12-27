@@ -113,9 +113,6 @@ async def admin_user(user: CurrentUser) -> User:
     return user
 
 
-AdminUser = Annotated[User, Depends(admin_user)]
-
-
 async def key_for(purposes: set[Purpose], db: AsyncSession, authorization: str) -> AgentKey:
     scheme, _, token = authorization.partition(" ")
     key = None
@@ -150,6 +147,16 @@ async def task_key(db: Db, authorization: Annotated[str, Header()] = "") -> Agen
     return key
 
 
+async def lamp_admin(request: Request, db: Db, authorization: Annotated[str, Header()] = "") -> User:
+    """An admin, signed in on the page or with the key of their computer (hooks/lamp.py)."""
+    if authorization:
+        user = (await key_for({Purpose.TASKS}, db, authorization)).user
+    else:
+        user = await current_user(await any_login(request, db))
+    return await admin_user(user)
+
+
 AgentUser = Annotated[User, Depends(agent_user)]
+LampAdmin = Annotated[User, Depends(lamp_admin)]
 NoticeKey = Annotated[AgentKey, Depends(notice_key)]
 TaskKey = Annotated[AgentKey, Depends(task_key)]

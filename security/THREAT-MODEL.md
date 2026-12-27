@@ -24,7 +24,7 @@ Reviewed: 2026-12-26
 | Stolen cookie | HttpOnly, Secure, SameSite=Strict, ends after 12 hours, dead after sign-out |
 | Another website acts with your login | SameSite=Strict and an Origin check |
 | Leaked sessions or notices key | reports one kind of thing and reads nothing, expires within 90 days, can be revoked, stored as a hash |
-| Leaked tasks key | reports sessions, and reads and changes its owner's tasks, until it is revoked or expires; can't delete, make keys or sign in; kept in a private file, not in Claude's settings or on a command line |
+| Leaked tasks key | reports sessions, reads and changes its owner's tasks, and switches the lamp when the owner is an admin, until it is revoked or expires; can't delete, make keys or sign in; kept in a private file, not in Claude's settings or on a command line |
 | Text in a task tells Claude to do something harmful | Claude is told that task text is data; no tool deletes; every use is logged with the key; comments name the key |
 | One person sees another's data | every query filters by the signed-in user, with tests |
 | Someone acts on an org they are not in, or above their role | one access check for all requests, `test_roles` tries each one per role |
