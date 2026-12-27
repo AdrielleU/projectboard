@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { meQuery } from '../api'
+import { Approvals } from '../components/Approvals'
 import { KeyWarning } from '../components/KeyWarning'
 import { LampSwitch } from '../components/LampSwitch'
 import { Notices } from '../components/Notices'
@@ -12,6 +13,7 @@ export function Home() {
     <div className="flex flex-col gap-8">
       <h1 className="sr-only">Board</h1>
       <KeyWarning />
+      <Approvals />
       <Notices />
       <SessionStrip />
       {me.is_admin && <LampSwitch />}

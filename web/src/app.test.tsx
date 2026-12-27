@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, test, vi } from 'vitest'
 import { ProgressBar } from './components/bits'
 import { LampSwitch } from './components/LampSwitch'
+import { Approvals } from './components/Approvals'
 import { Notices } from './components/Notices'
 import { SessionStrip } from './components/SessionStrip'
 import { Login } from './pages/Login'
@@ -126,6 +127,26 @@ test('a notice links to its app, and dismissing it asks the board', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss Deploy 3.44.0?' }))
   await waitFor(() => expect(screen.queryByText('Waiting for you')).toBeNull())
 })
+
+test('a code approves only the requests that were on screen', async () => {
+  const first = { id: 1, text: 'Rename Acme to Big', asked_by: 'laptop' }
+  let list = [first]
+  const sent: unknown[] = []
+  show(<Approvals />, (path, init) => {
+    if (path !== '/api/approvals/approve') return json(list)
+    sent.push(JSON.parse(String(init.body)))
+    return json({ detail: 'This code is wrong' }, 422)
+  })
+  const field = await screen.findByLabelText('Code from your authenticator app')
+  fireEvent.input(field, { target: { value: '123456' } })
+  list = [first, { id: 2, text: 'Delete Acme', asked_by: 'laptop' }]
+  await new Promise((later) => setTimeout(later, 3_500)) // the list is asked for again meanwhile
+  expect(screen.queryByText('Delete Acme')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('This code is wrong')
+  expect(sent).toEqual([{ ids: [1], code: '123456' }])
+  expect(await screen.findByRole('button', { name: 'Approve all 2' })).toBeTruthy()
+}, 10_000)
 
 test('notification choices are saved as shown', async () => {
   const calls = show(<Notifications />, (_, init) =>

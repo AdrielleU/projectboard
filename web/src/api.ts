@@ -21,6 +21,8 @@ export type Notice = {
   urgent: boolean
   opened_at: string
 }
+/** A change to an organization that Claude asked for. */
+export type Approval = { id: number; text: string; asked_by: string }
 export type NotifyEvent = 'approval' | 'alert' | 'deadline' | 'session'
 export type Notify = {
   email: string | null
@@ -235,6 +237,11 @@ export const orgStatusQuery = (id: number) =>
     queryFn: () => api<OrgStatus>(`/orgs/${id}/status`),
     refetchInterval: LIVE,
   })
+export const approvalsQuery = queryOptions({
+  queryKey: ['work', 'approvals'],
+  queryFn: () => api<Approval[]>('/approvals'),
+  refetchInterval: LIVE,
+})
 export const deadlinesQuery = queryOptions({
   queryKey: ['work', 'deadlines'],
   queryFn: () => api<FoundTask[]>('/deadlines'),

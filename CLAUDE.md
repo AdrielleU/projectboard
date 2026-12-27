@@ -20,7 +20,7 @@ A self-hosted project board for a small team that works with Claude Code. Detail
 - Every query on personal data filters by the signed-in user; `tests/test_auth.py` checks it.
 - Requests on projects and tasks go through `project_for` / `task_for` in `app/boards.py`; add every new one to `test_roles`.
 - Requests on organizations go through `org_for` in `app/orgs.py`; add every new one to `test_org_roles`.
-- `app/mcp_api.py` calls the same functions as the web pages, so roles hold there too. No tool deletes: keep it so.
+- `app/mcp_api.py` calls the same functions as the web pages, so roles hold there too. No tool deletes or changes an organization: it can only ask, and a person's code approves it (`app/approvals.py`). Keep it so.
 - Done means "in the done column": `done_at` and the column always change together (`move_task`).
 - Task numbers survive the Vikunja import, and people use them in notes and commits: never renumber.
 - `hooks/board-hook.py` runs inside Claude Code: standard library, Python 3.12, always exit 0, no prompts or paths sent.

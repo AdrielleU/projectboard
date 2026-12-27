@@ -197,24 +197,33 @@ async def delete_org(org_id: int, body: Name, user: CurrentUser, db: Db) -> None
     org, _ = await org_for(db, user, org_id, Role.ADMIN, lock=True)
     if body.name != org.name:
         raise HTTPException(422, "The name does not match. Nothing was deleted.")
-    projects = select(Project.id).where(Project.org_id == org_id)
-    await db.execute(delete(Task).where(Task.project_id.in_(projects)))  # tasks hold on to their columns
-    await db.execute(delete(Org).where(Org.id == org_id))
+    await delete_all(db, org_id)
     await db.commit()
     log.info("org_deleted", org_id=org_id, username=user.username)
 
 
+async def delete_all(db: AsyncSession, org_id: int) -> None:
+    projects = select(Project.id).where(Project.org_id == org_id)
+    await db.execute(delete(Task).where(Task.project_id.in_(projects)))  # tasks hold on to their columns
+    await db.execute(delete(Org).where(Org.id == org_id))
+
+
 @router.post("/orgs/{org_id}/move", status_code=204)
 async def move_org(org_id: int, body: MoveIn, user: CurrentUser, db: Db) -> None:
-    """Everything in it goes into another organization, and then it is gone.
+    """Everything in it goes into another organization, and then it is gone."""
+    await move_all(db, user, org_id, body.into)
+    await db.commit()
+    log.info("org_moved", org_id=org_id, into=body.into, username=user.username)
 
-    All projects at once, because tasks in one project can belong to an objective in another. They end up
+
+async def move_all(db: AsyncSession, user: User, org_id: int, into: int) -> None:
+    """All projects at once, because tasks in one project can belong to an objective in another. They end up
     below a project with the old organization's name. People do not move: they would see all of the other one.
     """
-    if body.into == org_id:
+    if into == org_id:
         raise HTTPException(422, "Choose another organization")
     found = {}
-    for id_ in sorted((org_id, body.into)):  # always in this order, or two moves could wait for each other
+    for id_ in sorted((org_id, into)):  # always in this order, or two moves could wait for each other
         found[id_], _ = await org_for(db, user, id_, Role.ADMIN, lock=True)
     old = found[org_id]
     mine = select(Project.id).where(Project.org_id == org_id)
@@ -223,7 +232,7 @@ async def move_org(org_id: int, body: MoveIn, user: CurrentUser, db: Db) -> None
     theirs = {
         name: id_
         for id_, name in await db.execute(
-            select(Label.id, func.lower(Label.name)).where(Label.org_id == body.into)
+            select(Label.id, func.lower(Label.name)).where(Label.org_id == into)
         )
     }
     for label_id, name in (
@@ -238,10 +247,10 @@ async def move_org(org_id: int, body: MoveIn, user: CurrentUser, db: Db) -> None
             )
             await db.execute(delete(Label).where(Label.id == label_id))
         else:
-            await db.execute(update(Label).where(Label.id == label_id).values(org_id=body.into))
+            await db.execute(update(Label).where(Label.id == label_id).values(org_id=into))
 
     # Nobody keeps an open task that they can't see any more.
-    there = select(OrgMember.user_id).where(OrgMember.org_id == body.into)
+    there = select(OrgMember.user_id).where(OrgMember.org_id == into)
     await db.execute(
         update(Task)
         .where(Task.project_id.in_(mine), Task.done_at.is_(None), Task.assignee_id.not_in(there))
@@ -252,16 +261,14 @@ async def move_org(org_id: int, body: MoveIn, user: CurrentUser, db: Db) -> None
     top = select(Project.name).where(Project.org_id == org_id, Project.parent_id.is_(None))
     names = list(await db.scalars(top))
     if names and [name.lower() for name in names] != [old.name.lower()]:  # else it has that name already
-        group = await new_project(db, body.into, old.name)
+        group = await new_project(db, into, old.name)
         await db.execute(
             update(Project)
             .where(Project.org_id == org_id, Project.parent_id.is_(None))
             .values(parent_id=group.id)
         )
-    await db.execute(update(Project).where(Project.org_id == org_id).values(org_id=body.into))
+    await db.execute(update(Project).where(Project.org_id == org_id).values(org_id=into))
     await db.execute(delete(Org).where(Org.id == org_id))
-    await db.commit()
-    log.info("org_moved", org_id=org_id, into=body.into, username=user.username)
 
 
 # ---- people ----

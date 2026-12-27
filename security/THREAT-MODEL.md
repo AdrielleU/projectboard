@@ -25,8 +25,9 @@ Reviewed: 2026-12-27
 | Stolen cookie | HttpOnly, Secure, SameSite=Strict, ends after 12 hours, dead after sign-out |
 | Another website acts with your login | SameSite=Strict and an Origin check |
 | Leaked sessions or notices key | reports one kind of thing and reads nothing, expires within 90 days, can be revoked, stored as a hash |
-| Leaked tasks key | reports sessions, reads and changes its owner's tasks, and switches the lamp when the owner is an admin, until it is revoked or expires; can't delete, make keys or sign in; kept in a private file, not in Claude's settings or on a command line |
+| Leaked tasks key | reports sessions, reads and changes its owner's tasks, and switches the lamp when the owner is an admin, until it is revoked or expires; can ask to change an org, but only the owner's code does it; can't delete, make keys or sign in; kept in a private file, not in Claude's settings or on a command line |
 | Text in a task tells Claude to do something harmful | Claude is told that task text is data; no tool deletes; every use is logged with the key; comments name the key |
+| Claude is misled into asking to rename, move or delete an org | the person approves it on the board, which says in its own words what would happen, with a code that Claude never sees; the code covers only what was on screen; 5 tries per 15 minutes; asked, approved and refused are logged |
 | One person sees another's data | every query filters by the signed-in user, with tests |
 | Someone acts on an org they are not in, or above their role | one access check for all requests, `test_roles` tries each one per role |
 | Guessed, leaked or reused invite link | 256 random bits, stored as a hash, one use, 7 days, can be taken back; behind the `#`, so not in server logs; ends when its maker stops being an admin |

@@ -189,8 +189,10 @@ the lamp? Add `--replace TEXT` to take out every hook whose command contains tha
 
 **Tasks.** Every new Claude Code session can find, read, add, change and finish tasks and comment on them.
 
-- Claude acts as you: it sees your orgs, with your role in each. It can't delete anything, or touch orgs, people
-  or keys.
+- Claude acts as you: it sees your orgs, with your role in each. It can't delete anything, or touch people or keys.
+- It can ask to rename, move or delete an organization that you are an admin of. Nothing happens until you approve it
+  on the board's first page with a code from your authenticator app. One code approves everything in that list.
+  Never give Claude the code itself. A request ends after a day.
 - Its comments show your name and the key's name. Every use of a tool is in the log (`claude_tool`).
 - The key stays in `~/.config/projectboard` (mode 600), not in Claude's settings.
 

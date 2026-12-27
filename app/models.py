@@ -220,6 +220,27 @@ class Invite(Base):
     expires_at: Mapped[datetime]
 
 
+class OrgChange(StrEnum):
+    RENAME = "rename"
+    MOVE = "move"  # everything in it into another org
+    DELETE = "delete"
+
+
+class OrgRequest(Base):
+    """A change to an org that Claude asked for. Deleted once its person has approved or refused it."""
+
+    __tablename__ = "org_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    asked_by: Mapped[str] = mapped_column(String(100))  # the key's name
+    change: Mapped[str] = mapped_column(String(10))
+    org_id: Mapped[int] = mapped_column(ForeignKey("orgs.id", ondelete="CASCADE"))
+    into_id: Mapped[int | None] = mapped_column(ForeignKey("orgs.id", ondelete="CASCADE"))
+    name: Mapped[str | None] = mapped_column(String(100))
+    expires_at: Mapped[datetime]
+
+
 class Project(Base):
     __tablename__ = "projects"
 

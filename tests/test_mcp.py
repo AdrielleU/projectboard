@@ -58,8 +58,9 @@ async def test_connecting(sign_in: SignIn, new_client: NewClient) -> None:
             "create_task",
             "update_task",
             "add_comment",
+            "ask_org_change",
         }
-        assert len(tools) == 8 and not any("ctx" in t["inputSchema"]["properties"] for t in tools)
+        assert len(tools) == 9 and not any("ctx" in t["inputSchema"]["properties"] for t in tools)
 
         for wrong in ("", "pb_wrong", await key(ada, "sessions"), await key(ada, "notices")):
             assert (await Claude(new_client(), wrong).send("tools/list")).status_code == 401
