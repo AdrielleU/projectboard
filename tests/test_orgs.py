@@ -176,6 +176,62 @@ async def test_deleting_an_org(sign_in: SignIn) -> None:
     await ok(ada.get(f"/api/projects/{kept['id']}"))
 
 
+async def test_moving_an_org_into_another(sign_in: SignIn) -> None:
+    ada, bob, eve = await sign_in(), await sign_in("bob", admin=False), await sign_in("eve", admin=False)
+    acme, big = await make(ada), await make(ada, "Big")
+    await join(ada, bob, acme)
+    await join(ada, eve, acme)
+    await join(ada, eve, big)
+    web = await project(ada)
+    api = await project(ada, "API", parent=web)
+    other = await project(ada, "Other")
+    there = (await ok(ada.post(f"/api/orgs/{big}/projects", json={"name": "There"})))["id"]
+    await task(ada, there, "x", labels=["Bug"])
+    goal = await task(ada, web, "goal", labels=["bug", "new"])
+    await ok(ada.patch(f"/api/tasks/{goal}", json={"is_objective": True}))
+    step = await task(ada, other, "step", parent_id=goal, assignee="bob")
+    eves = await task(ada, api, "eve's", assignee="eve")
+    await ok(ada.post(f"/api/tasks/{step}/comments", json={"body": "hello"}))
+    assert (await ada.post(f"/api/orgs/{acme}/move", json={"into": acme})).status_code == 422
+
+    await ok(ada.post(f"/api/orgs/{acme}/move", json={"into": big}))
+    [org] = await ok(ada.get("/api/orgs"))
+    names = {p["id"]: p["name"] for p in org["projects"]}
+    above = {p["name"]: names.get(p["parent_id"]) for p in org["projects"]}
+    assert above == {"There": None, "Acme": None, "Web": "Acme", "API": "Web", "Other": "Acme"}
+    assert [(o["title"], o["progress"]["total"]) for o in org["objectives"]] == [("goal", 1)]
+    moved = await ok(ada.get(f"/api/tasks/{step}"))
+    assert (moved["org"], moved["card"]["parent"]["id"]) == ("Big", goal)
+    assert [c["body"] for c in moved["comments"]] == ["hello"]
+    assert moved["card"]["assignee"] is None  # bob is not in Big
+    assert (await ok(ada.get(f"/api/tasks/{eves}")))["card"]["assignee"]["username"] == "eve"
+    assert (await ok(ada.get(f"/api/tasks/{goal}")))["card"]["labels"] == ["Bug", "new"]
+    assert (await ok(ada.get(f"/api/projects/{there}")))["labels"] == ["Bug", "new"]
+    assert (await bob.get(f"/api/tasks/{step}")).status_code == 404
+    assert (await ada.get(f"/api/orgs/{acme}")).status_code == 404
+
+
+async def test_an_org_that_is_one_project_moves_without_a_group(sign_in: SignIn) -> None:
+    ada = await sign_in()
+    sales, empty, big = await make(ada, "Sales"), await make(ada, "Empty"), await make(ada, "Big")
+    await ok(ada.post(f"/api/orgs/{sales}/projects", json={"name": "Sales"}))
+    for id_ in (sales, empty):
+        await ok(ada.post(f"/api/orgs/{id_}/move", json={"into": big}))
+    [org] = await ok(ada.get("/api/orgs"))
+    assert [(p["name"], p["parent_id"]) for p in org["projects"]] == [("Sales", None)]
+
+
+async def test_two_moves_at_once(sign_in: SignIn) -> None:
+    ada = await sign_in()
+    one, two = await make(ada, "One"), await make(ada, "Two")
+    answers = await asyncio.gather(
+        ada.post(f"/api/orgs/{one}/move", json={"into": two}),
+        ada.post(f"/api/orgs/{two}/move", json={"into": one}),
+    )
+    assert sorted(a.status_code for a in answers) == [204, 404]
+    assert len(await ok(ada.get("/api/orgs"))) == 1
+
+
 @pytest.mark.parametrize("role", ["none", "read", "write"])
 async def test_org_roles(sign_in: SignIn, role: str) -> None:
     """Every request on an org, tried by someone outside it and by each lower role."""
@@ -183,7 +239,10 @@ async def test_org_roles(sign_in: SignIn, role: str) -> None:
     acme = await make(ada)
     if role != "none":
         await join(ada, bob, acme, role)
-    made = await invite(ada, acme)
+    made, own = await invite(ada, acme), await make(bob, "Own")
+    # Moving something of his own into it needs the admin role there too.
+    into = await bob.post(f"/api/orgs/{own}/move", json={"into": acme})
+    assert into.status_code == (404 if role == "none" else 403)
     base = f"/api/orgs/{acme}"
     for method, path, body in (
         ("PATCH", base, {"name": "x"}),
@@ -193,13 +252,11 @@ async def test_org_roles(sign_in: SignIn, role: str) -> None:
         ("DELETE", f"{base}/members/ada", None),
         ("POST", f"{base}/invites", {"role": "admin"}),
         ("DELETE", f"{base}/invites/{made['id']}", None),
-        ("PUT", f"{base}/status/page", {"address": None}),
+        ("PUT", f"{base}/status", {"address": None}),
+        ("POST", f"{base}/move", {"into": own}),
     ):
         answer = await bob.request(method, path, json=body)
         assert answer.status_code == (404 if role == "none" else 403), path
-    counts = {"kind": "folder", "name": "demo", "counts": True}
-    answer = await bob.put(f"{base}/status/source", json=counts)
-    assert answer.status_code == {"none": 404, "read": 403, "write": 204}[role]
     assert (await bob.get(f"{base}/status")).status_code == (404 if role == "none" else 200)
     page = await bob.get(base)
     assert page.status_code == (404 if role == "none" else 200)

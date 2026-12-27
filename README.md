@@ -134,16 +134,18 @@ for sessions and tasks. Your own scripts can do it too: `PUT /api/lamp` with `{"
 
 ## Status pages
 
-Each organization can have a page, `/status/ADDRESS`, that shows its current state in big letters with its colour,
-without a login: for a spare screen. Everyone who can open the board's address can see it. It shows the
-organization's name and one word such as "Working" or "Alert", never people, titles or counts.
+An organization can have a page, `/status/ADDRESS`, that shows what Claude is doing in big letters with its colour:
+"Needs you", "Working", "Done" or "Idle". It works without a login: for a spare screen, or your phone. Everyone who can
+open the board's address can see it: the organization's name and that word, never people, titles or counts.
 
 1. Set `STATUS_PAGE=true` in `.env`. It is off by default: think twice on a board that is on the internet.
-2. An admin of the organization opens "People and settings", "Status", and turns the page on.
-3. Everyone who works in it ticks which of their own Claude folders and connected apps count for it. Its tasks
-   that are due today always count.
+2. An admin of the organization opens "People and settings", "Status page", and turns it on. It shows their own Claude
+   sessions, all of them, and goes off when they stop being an admin there.
 
-A folder or app counts for one organization at a time. The lamp is separate: it shows everything of the server's admins.
+**On an iPhone:** open the page in Safari, then Share, "Add to Home Screen". The icon opens the status full screen.
+It is not a widget: Safari can't make those.
+
+The lamp is separate: it shows sessions, approvals, alerts and deadlines of the server's admins.
 
 ## Email and push
 
@@ -198,6 +200,9 @@ Another MCP client: the address is `/api/mcp` (streamable HTTP), with the header
 
 Anyone signed in can make an organization and is its first admin. "People and settings" next to its name is where
 admins invite people, change roles, rename it or delete it. Anyone can leave, but one admin has to stay.
+
+"Move everything into another organization" makes two into one: the projects end up below a project with the old name,
+with the same task numbers. People do not move along.
 
 An invite link works once, for 7 days. Whoever has the link can join, so send it to one person, privately.
 

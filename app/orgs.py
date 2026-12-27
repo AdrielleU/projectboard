@@ -11,14 +11,15 @@ from datetime import datetime, timedelta
 import structlog
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, literal, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.boards import Created, Name, PersonOut, check_role
+from app.boards import Created, Name, PersonOut, check_role, new_project
 from app.db import Db
 from app.login_api import start_login
-from app.models import Invite, Org, OrgMember, Project, Role, Task, User
+from app.models import Invite, Label, Org, OrgMember, Project, Role, Task, User, task_labels
 from app.schema import OneLine
 from app.security import CurrentUser, hash_password, new_user_problem, now, token_hash
 
@@ -47,6 +48,10 @@ class OrgPage(BaseModel):
     role: Role
     members: list[MemberOut]
     invites: list[InviteOut]  # open ones; only admins see them
+
+
+class MoveIn(BaseModel):
+    into: int
 
 
 class RoleIn(BaseModel):
@@ -95,7 +100,8 @@ async def org_for(
 
 
 async def put_member(db: AsyncSession, org_id: int, user_id: int, role: Role | None) -> None:
-    """Add, change or (None) remove someone. Who is no longer an admin has no open invites either."""
+    """Add, change or (None) remove someone. Who is no longer an admin has no open invites and no status
+    page either."""
     if role is None:
         await db.execute(delete(OrgMember).where(OrgMember.org_id == org_id, OrgMember.user_id == user_id))
         projects = select(Project.id).where(Project.org_id == org_id)
@@ -108,6 +114,11 @@ async def put_member(db: AsyncSession, org_id: int, user_id: int, role: Role | N
         await db.merge(OrgMember(org_id=org_id, user_id=user_id, role=role))
     if role != Role.ADMIN:
         await db.execute(delete(Invite).where(Invite.org_id == org_id, Invite.created_by_id == user_id))
+        await db.execute(
+            update(Org)
+            .where(Org.id == org_id, Org.status_by_id == user_id)
+            .values(status_address=None, status_by_id=None)
+        )
 
 
 async def member_for(db: AsyncSession, org_id: int, username: str) -> tuple[User, Role]:
@@ -191,6 +202,66 @@ async def delete_org(org_id: int, body: Name, user: CurrentUser, db: Db) -> None
     await db.execute(delete(Org).where(Org.id == org_id))
     await db.commit()
     log.info("org_deleted", org_id=org_id, username=user.username)
+
+
+@router.post("/orgs/{org_id}/move", status_code=204)
+async def move_org(org_id: int, body: MoveIn, user: CurrentUser, db: Db) -> None:
+    """Everything in it goes into another organization, and then it is gone.
+
+    All projects at once, because tasks in one project can belong to an objective in another. They end up
+    below a project with the old organization's name. People do not move: they would see all of the other one.
+    """
+    if body.into == org_id:
+        raise HTTPException(422, "Choose another organization")
+    found = {}
+    for id_ in sorted((org_id, body.into)):  # always in this order, or two moves could wait for each other
+        found[id_], _ = await org_for(db, user, id_, Role.ADMIN, lock=True)
+    old = found[org_id]
+    mine = select(Project.id).where(Project.org_id == org_id)
+
+    # Labels: use the other organization's label of the same name, or take ours along.
+    theirs = {
+        name: id_
+        for id_, name in await db.execute(
+            select(Label.id, func.lower(Label.name)).where(Label.org_id == body.into)
+        )
+    }
+    for label_id, name in (
+        await db.execute(select(Label.id, func.lower(Label.name)).where(Label.org_id == org_id))
+    ).all():
+        if name in theirs:
+            same = select(task_labels.c.task_id, literal(theirs[name])).where(
+                task_labels.c.label_id == label_id
+            )
+            await db.execute(
+                insert(task_labels).from_select(["task_id", "label_id"], same).on_conflict_do_nothing()
+            )
+            await db.execute(delete(Label).where(Label.id == label_id))
+        else:
+            await db.execute(update(Label).where(Label.id == label_id).values(org_id=body.into))
+
+    # Nobody keeps an open task that they can't see any more.
+    there = select(OrgMember.user_id).where(OrgMember.org_id == body.into)
+    await db.execute(
+        update(Task)
+        .where(Task.project_id.in_(mine), Task.done_at.is_(None), Task.assignee_id.not_in(there))
+        .values(assignee_id=None)
+        .execution_options(synchronize_session=False)
+    )
+
+    top = select(Project.name).where(Project.org_id == org_id, Project.parent_id.is_(None))
+    names = list(await db.scalars(top))
+    if names and [name.lower() for name in names] != [old.name.lower()]:  # else it has that name already
+        group = await new_project(db, body.into, old.name)
+        await db.execute(
+            update(Project)
+            .where(Project.org_id == org_id, Project.parent_id.is_(None))
+            .values(parent_id=group.id)
+        )
+    await db.execute(update(Project).where(Project.org_id == org_id).values(org_id=body.into))
+    await db.execute(delete(Org).where(Org.id == org_id))
+    await db.commit()
+    log.info("org_moved", org_id=org_id, into=body.into, username=user.username)
 
 
 # ---- people ----

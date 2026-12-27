@@ -1,6 +1,6 @@
 [project]
 name = "projectboard"
-version = "0.6.0"
+version = "0.7.0"
 description = "Project board with live Claude Code sessions and lamp control"
 license = "MIT"
 requires-python = ">=3.15,<4"

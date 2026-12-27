@@ -151,7 +151,59 @@ function Invites({ org }: { org: OrgPeople }) {
   )
 }
 
-function Settings({ org }: { org: OrgPeople }) {
+function MoveAll({ org, others }: { org: OrgPeople; others: { id: number; name: string }[] }) {
+  const navigate = useNavigate()
+  const move = useWork((into: number) => api(`/orgs/${org.id}/move`, 'POST', { into }))
+  const losing = org.members.length - 1
+  return (
+    <details>
+      <summary className="muted cursor-pointer text-sm">
+        Move everything into another organization
+      </summary>
+      <form
+        className="mt-2 flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const into = Number(new FormData(event.currentTarget).get('into'))
+          const name = others.find((one) => one.id === into)?.name
+          if (
+            confirm(`Move everything in ${org.name} into ${name}? ${org.name} is gone afterwards.`)
+          )
+            move.mutate(into, {
+              onSuccess: () => navigate({ to: '/orgs/$id', params: { id: String(into) } }),
+            })
+        }}
+      >
+        <p>
+          All projects, tasks and comments go there, under the name {org.name}. Task numbers stay
+          the same. Then this organization is gone.
+        </p>
+        {losing > 0 && (
+          <p>
+            Its people do not move. Whoever is not in the other organization loses access: invite
+            them there if they need it.
+          </p>
+        )}
+        <label className="flex flex-col gap-1">
+          Into
+          <select className="field" name="into">
+            {others.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="button self-start" disabled={move.isPending}>
+          Move everything
+        </button>
+        <Problem error={move.error} />
+      </form>
+    </details>
+  )
+}
+
+function Settings({ org, others }: { org: OrgPeople; others: { id: number; name: string }[] }) {
   const navigate = useNavigate()
   const rename = useWork((name: string) => api(`/orgs/${org.id}`, 'PATCH', { name }))
   const remove = useWork((name: string) => api(`/orgs/${org.id}/delete`, 'POST', { name }))
@@ -183,6 +235,7 @@ function Settings({ org }: { org: OrgPeople }) {
         </button>
       </form>
       <Problem error={rename.error} />
+      {others.length > 0 && <MoveAll org={org} others={others} />}
       <details>
         <summary className="error cursor-pointer text-sm">Delete this organization</summary>
         <form
@@ -235,7 +288,11 @@ export function Org() {
       {org.role === 'admin' && (
         <>
           <Invites key={org.id} org={org} />
-          <Settings org={org} />
+          <Settings
+            key={`settings ${org.id}`}
+            org={org}
+            others={(orgs ?? []).filter((one) => one.id !== id && one.role === 'admin')}
+          />
         </>
       )}
     </div>

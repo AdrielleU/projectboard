@@ -16,7 +16,7 @@ Reviewed: 2026-12-27
 | Push address and keys of a browser | confidential | the browser | Postgres | the server admin | until removed, or the browser stops accepting messages |
 | Messages waiting to be sent: a title and up to 5 lines | internal | the app | Postgres | the server admin | until sent, at most about a day |
 | Mail password, push signing key, `SECRET_KEY` | confidential | `.env` | the server's environment | the server admin | until replaced |
-| Which folders and apps count for an org's status | internal | the person | Postgres | the person; the org's members see the resulting word, and with a status page everyone who can reach the board | until changed, or the person leaves the org |
+| Whose Claude sessions an org's status page shows | internal | the admin who turned it on | Postgres | the org's members; everyone who can reach the board sees the resulting word | until turned off, or that person is no longer an admin there |
 | Projects, tasks, comments | internal | the people in the org and their Claude sessions, Vikunja import | Postgres | the people in the org, and Claude with a tasks key | until deleted |
 | Vikunja export (`data/vikunja.json`) | internal | `app/importer.py fetch` | local file, mode 600, not in git | who runs the import | delete after the import |
 | App logs | internal | the app | container log | the server admin | as your container runtime keeps them |

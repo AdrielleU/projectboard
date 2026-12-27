@@ -141,17 +141,9 @@ export type OrgPeople = {
   members: Member[]
   invites: Invite[]
 }
-export type StatusSource = {
-  kind: 'folder' | 'app'
-  name: string
-  org_id: number | null
-  org: string | null
-}
 export type OrgStatus = {
   allowed: boolean
-  address: string | null
-  state: Light
-  sources: StatusSource[]
+  page: { address: string; shows: string; state: Light } | null
 }
 export type InviteFor = { org: string; role: Role; invited_by: string }
 export type FoundTask = TaskRef & {

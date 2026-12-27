@@ -17,8 +17,12 @@ else could run one, and every new person cost the server admin a command and a p
 - There is no open sign-up: without an invite, only the server admin makes accounts.
 - The server admin (`--admin`) is something else: the lamp and imports. It opens no organization.
 
-- The status page belongs to an organization: `/status/ADDRESS` instead of one `/status` for the whole board. Its
-  admin turns it on and picks the address. Each person says which of their folders and apps count for it.
+- The status page belongs to an organization: `/status/ADDRESS` instead of one `/status` for the whole board.
+  It shows the Claude sessions of the admin who turned it on, and nothing else (0.7.0). In 0.6.0 each person ticked
+  which folders and apps counted: too much to set up for one word.
+- A whole organization can move into another one, for people who want everything in one place (0.7.0).
+- On a phone the status page is an icon on the home screen. No widget: that takes a native app, and iOS refreshes
+  widgets too seldom to show that Claude is waiting.
 
 Not picked: sending the invite by email from the board, and access to a single project.
 

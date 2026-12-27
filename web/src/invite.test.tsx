@@ -95,18 +95,7 @@ test('only admins can invite and change people', async () => {
         ],
         invites: [],
       }),
-    'GET /api/orgs/7/status': () =>
-      json({
-        allowed: true,
-        address: null,
-        state: 'working',
-        sources: [
-          { kind: 'folder', name: 'api', org_id: 7, org: 'Acme' },
-          { kind: 'app', name: 'monitoring', org_id: 8, org: 'Other' },
-        ],
-      }),
-    'PUT /api/orgs/7/status/source': () => new Response(null, { status: 204 }),
-    'PUT /api/orgs/7/status/page': () => new Response(null, { status: 204 }),
+    'GET /api/orgs/7/status': () => json({ allowed: true, page: null }),
     'POST /api/orgs/7/invites': () => json({ token: 'secret' }, 201),
   })
   show(<Org />, page('read'))
@@ -121,34 +110,54 @@ test('only admins can invite and change people', async () => {
   expect(await screen.findByText(`${location.origin}/join#secret`)).toBeTruthy()
 })
 
-test('the status section: what counts, and the page', async () => {
+test('turning the status page on suggests an address', async () => {
   const org = { id: 7, name: 'Acme & Sons', role: 'admin' as const, members: [], invites: [] }
   const calls = show(<OrgStatus org={org} />, {
-    'GET /api/orgs/7/status': () =>
-      json({
-        allowed: true,
-        address: null,
-        state: 'working',
-        sources: [
-          { kind: 'folder', name: 'api', org_id: 7, org: 'Acme & Sons' },
-          { kind: 'app', name: 'monitoring', org_id: 8, org: 'Other' },
-        ],
-      }),
-    'PUT /api/orgs/7/status/source': () => new Response(null, { status: 204 }),
-    'PUT /api/orgs/7/status/page': () => new Response(null, { status: 204 }),
+    'GET /api/orgs/7/status': () => json({ allowed: true, page: null }),
+    'PUT /api/orgs/7/status': () => new Response(null, { status: 204 }),
   })
-  const sent = (path: string) =>
-    calls.mock.calls.filter(([to]) => to === path).map(([, init]) => JSON.parse(String(init.body)))
-  expect(await screen.findByText('Now: Working')).toBeTruthy()
-  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /^api/ }).checked).toBe(true)
-  fireEvent.click(screen.getByRole('checkbox', { name: /^monitoring.*counts for Other/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
   await vi.waitFor(() =>
-    expect(sent('/api/orgs/7/status/source')).toEqual([
-      { kind: 'app', name: 'monitoring', counts: true },
-    ]),
+    expect(calls.mock.calls.find(([, init]) => init.method === 'PUT')?.[1].body).toBe(
+      '{"address":"acme-sons"}',
+    ),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+})
+
+test('moving everything asks first, and only offers organizations you run', async () => {
+  const other = { projects: [], objectives: [] }
+  const calls = show(<Org />, {
+    'GET /api/me': () => json(ada),
+    'GET /api/orgs': () =>
+      json([
+        { ...other, id: 7, name: 'Acme', role: 'admin' },
+        { ...other, id: 8, name: 'Big', role: 'admin' },
+        { ...other, id: 9, name: 'Theirs', role: 'write' },
+      ]),
+    'GET /api/orgs/7': () =>
+      json({
+        id: 7,
+        name: 'Acme',
+        role: 'admin',
+        members: [{ username: 'ada', name: 'Ada', role: 'admin' }],
+        invites: [],
+      }),
+    'GET /api/orgs/7/status': () => json({ allowed: true, page: null }),
+    'POST /api/orgs/7/move': () => new Response(null, { status: 204 }),
+  })
+  const asked = vi.fn(() => false)
+  vi.stubGlobal('confirm', asked)
+  const button = await screen.findByRole('button', { name: 'Move everything' })
+  expect([...screen.getByLabelText<HTMLSelectElement>('Into').options].map((o) => o.text)).toEqual([
+    'Big',
+  ])
+  const moves = () => calls.mock.calls.filter(([path]) => path === '/api/orgs/7/move')
+  fireEvent.click(button)
+  expect(moves()).toEqual([])
+  asked.mockReturnValue(true)
+  fireEvent.click(button)
   await vi.waitFor(() =>
-    expect(sent('/api/orgs/7/status/page')).toEqual([{ address: 'acme-sons' }]),
+    expect(navigate).toHaveBeenCalledWith({ to: '/orgs/$id', params: { id: '8' } }),
   )
+  expect(moves()[0]?.[1].body).toBe('{"into":8}')
 })

@@ -7,7 +7,6 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
-    ForeignKeyConstraint,
     Index,
     String,
     Table,
@@ -194,6 +193,8 @@ class Org(Base):
     name: Mapped[str] = mapped_column(String(100))
     # Where its status page is, /status/ADDRESS. None: it has none.
     status_address: Mapped[str | None] = mapped_column(String(50), unique=True)
+    # Whose Claude sessions it shows.
+    status_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class OrgMember(Base):
@@ -204,28 +205,6 @@ class OrgMember(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[str] = mapped_column(String(10))
-
-
-class SourceKind(StrEnum):
-    APP = "app"  # notices, by the name of their key
-    FOLDER = "folder"  # Claude sessions
-
-
-class StatusSource(Base):
-    """What of a person's own counts for an org's status. It ends when they leave the org."""
-
-    __tablename__ = "status_sources"
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["org_id", "user_id"], ["org_members.org_id", "org_members.user_id"], ondelete="CASCADE"
-        ),
-        Index("ix_status_sources_org_id", "org_id", "user_id"),
-    )
-
-    user_id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(10), primary_key=True)
-    name: Mapped[str] = mapped_column(String(200), primary_key=True)
-    org_id: Mapped[int]
 
 
 class Invite(Base):

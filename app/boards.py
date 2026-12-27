@@ -459,6 +459,15 @@ class Created(BaseModel):
     id: int
 
 
+async def new_project(db: AsyncSession, org_id: int, name: str, parent_id: int | None = None) -> Project:
+    project = Project(org_id=org_id, parent_id=parent_id, name=name)
+    db.add(project)
+    await db.flush()
+    for position, column in enumerate(("To-Do", "Doing", "Done")):
+        db.add(Status(project_id=project.id, name=column, position=position, is_done=column == "Done"))
+    return project
+
+
 @router.post("/orgs/{org_id}/projects", status_code=201)
 async def create_project(org_id: int, body: ProjectIn, user: CurrentUser, db: Db) -> Created:
     role = await db.scalar(
@@ -471,11 +480,7 @@ async def create_project(org_id: int, body: ProjectIn, user: CurrentUser, db: Db
         parent = await db.get(Project, body.parent_id)
         if parent is None or parent.org_id != org_id:
             raise HTTPException(400, "The project above must be in the same org")
-    project = Project(org_id=org_id, parent_id=body.parent_id, name=body.name)
-    db.add(project)
-    await db.flush()
-    for position, name in enumerate(("To-Do", "Doing", "Done")):
-        db.add(Status(project_id=project.id, name=name, position=position, is_done=name == "Done"))
+    project = await new_project(db, org_id, body.name, body.parent_id)
     await db.commit()
     return Created(id=project.id)
 

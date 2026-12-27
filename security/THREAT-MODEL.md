@@ -31,6 +31,7 @@ Reviewed: 2026-12-27
 | Someone acts on an org they are not in, or above their role | one access check for all requests, `test_roles` tries each one per role |
 | Guessed, leaked or reused invite link | 256 random bits, stored as a hash, one use, 7 days, can be taken back; behind the `#`, so not in server logs; ends when its maker stops being an admin |
 | An admin locks everyone out, or two do it to each other at once | the last admin can't leave or step down; changes to one org wait for each other |
+| Moving an organization shows its tasks to the wrong people | needs the admin role in both; people never move along; the page says who loses access |
 | A fake push address makes the server call something inside our network | only the known push services are accepted, HTTPS, no port; tested |
 | Our mail account used to flood someone | messages come only from the person's own events; one test per 20 seconds |
 | Script injection through a name, task or comment | React escapes text, Markdown drops HTML; strict Content-Security-Policy |
@@ -44,6 +45,6 @@ Reviewed: 2026-12-27
 - Until a new person's first sign-in, their password alone is enough to set up the second step.
 - Codes can be phished: a fake login page could pass one on at once. Passkeys would stop that.
 - Someone on the LAN can lock a username out for 15 minutes with wrong passwords.
-- An organization that turns its status page on shows everyone who can reach the board its name, and whether someone is
-  working or an alert is open. The address can be guessed.
+- An organization that turns its status page on shows everyone who can reach the board its name, and whether the admin
+  who turned it on is working. The address can be guessed.
 - Anyone on the LAN can control the lamp directly. That is how Govee made it.

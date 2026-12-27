@@ -1,13 +1,14 @@
 import asyncio
 import contextlib
 import logging
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import structlog
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
@@ -105,7 +106,7 @@ if WEB.is_dir():
     app.mount("/assets", StaticFiles(directory=WEB / "assets"))
 
     @app.get("/{path:path}")
-    async def page(path: str) -> FileResponse:
+    async def page(path: str) -> Response:
         """The web app handles its own addresses, so every page address gets index.html."""
         if path.startswith(("api/", ".well-known/")):  # Claude looks there for a kind of login we don't have
             raise HTTPException(404, "Not found")
@@ -113,4 +114,10 @@ if WEB.is_dir():
             return FileResponse(
                 WEB / path, media_type=ROOT_FILES[path], headers={"Cache-Control": "no-cache"}
             )
-        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+        no_cache = {"Cache-Control": "no-cache"}
+        if status_page := re.fullmatch(f"status/({status.ADDRESS})", path):
+            # On a phone's home screen this page is an app of its own, which starts here.
+            html = (WEB / "index.html").read_text(encoding="utf-8")
+            own = f"/api/status/{status_page[1]}/manifest"
+            return HTMLResponse(html.replace("/manifest.webmanifest", own), headers=no_cache)
+        return FileResponse(WEB / "index.html", headers=no_cache)
