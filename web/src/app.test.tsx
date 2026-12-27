@@ -11,7 +11,10 @@ import { Status } from './pages/Status'
 import { browserName } from './push'
 import { elapsed } from './time'
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
+  useParams: () => ({ address: 'acme' }),
+}))
 
 afterEach(() => {
   cleanup()
@@ -80,14 +83,14 @@ test('a failed change is shown and the switch keeps its real position', async ()
   expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true')
 })
 
-test('the status page asks only for the state, and says when it is off', async () => {
-  const calls = show(<Status />, () => json({ state: 'approval' }))
+test('the status page asks only for the state, and says when there is no page', async () => {
+  const calls = show(<Status />, () => json({ org: 'Acme', state: 'approval' }))
   expect((await screen.findByRole('status')).textContent).toBe('Approval waiting')
-  expect(document.title).toBe('Approval waiting')
-  expect(calls.mock.calls.map(([path]) => path)).toEqual(['/api/status'])
+  expect(document.title).toBe('Approval waiting - Acme')
+  expect(calls.mock.calls.map(([path]) => path)).toEqual(['/api/status/acme'])
   cleanup()
-  show(<Status />, () => json({ detail: 'The status page is off on this server.' }, 404))
-  expect((await screen.findByRole('alert')).textContent).toContain('is off on this server')
+  show(<Status />, () => json({ detail: 'There is no status page at this address.' }, 404))
+  expect((await screen.findByRole('alert')).textContent).toContain('no status page')
 })
 
 test('a progress bar says its numbers in words', () => {

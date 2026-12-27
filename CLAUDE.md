@@ -13,12 +13,13 @@ A self-hosted project board for a small team that works with Claude Code. Detail
 
 ## Constraints
 - Data class: internal + PII (security/DATA.md)
-- Scope is decided in `docs/decisions/2026-12-25-own-board.md`. Don't add what was not picked.
+- Scope is decided in `docs/decisions/`. Don't add what was not picked.
 - Only `app/lamp.py` talks to the lamp, so the one switch covers every trigger. New triggers join its priority list.
 - Leave `LAMP_IP` empty on dev copies: the lamp is a real one that someone is looking at.
 - One process only: the lamp and the login limit keep state in memory.
 - Every query on personal data filters by the signed-in user; `tests/test_auth.py` checks it.
 - Requests on projects and tasks go through `project_for` / `task_for` in `app/boards.py`; add every new one to `test_roles`.
+- Requests on organizations go through `org_for` in `app/orgs.py`; add every new one to `test_org_roles`.
 - `app/mcp_api.py` calls the same functions as the web pages, so roles hold there too. No tool deletes: keep it so.
 - Done means "in the done column": `done_at` and the column always change together (`move_task`).
 - Task numbers survive the Vikunja import, and people use them in notes and commits: never renumber.

@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app import api, boards, login_api, mcp_api, notices, notify_api
+from app import api, boards, login_api, mcp_api, notices, notify_api, orgs, status
 from app.config import get_settings
 from app.db import Db, engine, sessionmaker
 from app.lamp import Lamp
@@ -95,6 +95,8 @@ async def healthz(db: Db) -> dict[str, str]:
 app.include_router(login_api.router, prefix="/api")
 app.include_router(api.router, prefix="/api")
 app.include_router(boards.router, prefix="/api")
+app.include_router(orgs.router, prefix="/api")
+app.include_router(status.router, prefix="/api")
 app.include_router(notices.router, prefix="/api")
 app.include_router(notify_api.router, prefix="/api")
 app.include_router(mcp_api.router, prefix="/api")

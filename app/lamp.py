@@ -54,6 +54,10 @@ COLORS: dict[Light, tuple[int, int, int]] = {
 }
 
 
+def most_urgent(found: set[str]) -> Light:
+    return next((light for light in Light if light in found), Light.IDLE)
+
+
 def packets(state: Light) -> list[bytes]:
     r, g, b = COLORS[state]
     commands: list[tuple[str, dict[str, object]]] = [
@@ -129,7 +133,7 @@ class Lamp:
         )
         if await db.scalar(select(due_today.exists())):
             found.add(Light.DEADLINE)
-        return next((light for light in Light if light in found), Light.IDLE)
+        return most_urgent(found)
 
     def leave_alone(self, state: Light) -> bool:
         """A timed check must not light a lamp someone switched off for the night, just because an old

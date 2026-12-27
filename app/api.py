@@ -128,20 +128,6 @@ async def set_lamp(body: LampIn, user: LampAdmin, request: Request, db: Db) -> L
     return await lamp_view(request, db)
 
 
-# ---- status page ----
-class StatusOut(BaseModel):
-    state: Light
-
-
-@router.get("/status")
-async def get_status(request: Request, db: Db) -> StatusOut:
-    """The only data anyone can read without a login, so one word: no names, titles or counts."""
-    if not get_settings().status_page:
-        raise HTTPException(404, "The status page is off on this server.")
-    lamp: Lamp = request.app.state.lamp
-    return StatusOut(state=await lamp.target(db))
-
-
 # ---- agent keys ----
 class KeyIn(BaseModel):
     name: OneLine = Field(min_length=1, max_length=100)

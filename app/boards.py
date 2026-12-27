@@ -35,7 +35,7 @@ def today() -> date:
 # ---- access ----
 def check_role(role: str, need: Role) -> None:
     if RANK[Role(role)] < RANK[need]:
-        raise HTTPException(403, f"This needs the {need} role in this org")
+        raise HTTPException(403, f"This needs the {need} role in this organization")
 
 
 async def project_for(db: AsyncSession, user: User, project_id: int, need: Role) -> tuple[Project, Role]:
@@ -465,7 +465,7 @@ async def create_project(org_id: int, body: ProjectIn, user: CurrentUser, db: Db
         select(OrgMember.role).where(OrgMember.org_id == org_id, OrgMember.user_id == user.id)
     )
     if role is None:
-        raise HTTPException(404, "No such org")
+        raise HTTPException(404, "No such organization")
     check_role(role, Role.ADMIN)
     if body.parent_id is not None:
         parent = await db.get(Project, body.parent_id)

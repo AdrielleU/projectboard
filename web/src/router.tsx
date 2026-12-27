@@ -11,9 +11,11 @@ import { ApiError, meQuery } from './api'
 import { Account } from './pages/Account'
 import { Board } from './pages/Board'
 import { Home } from './pages/Home'
+import { Join } from './pages/Join'
 import { Keys } from './pages/Keys'
 import { Login } from './pages/Login'
 import { Notifications } from './pages/Notifications'
+import { Org } from './pages/Org'
 import { Setup } from './pages/Setup'
 import { Status } from './pages/Status'
 import { Shell } from './Shell'
@@ -30,8 +32,28 @@ const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
 })
 
 const login = createRoute({ getParentRoute: () => root, path: '/login', component: Login })
-// Works without a login: it may only ever ask for /api/status.
-const status = createRoute({ getParentRoute: () => root, path: '/status', component: Status })
+// Works without a login: it may only ever ask for /api/status/ADDRESS.
+const status = createRoute({
+  getParentRoute: () => root,
+  path: '/status/$address',
+  component: Status,
+})
+// The address from before each organization had its own page: a screen may still be showing it.
+const oldStatus = createRoute({
+  getParentRoute: () => root,
+  path: '/status',
+  component: () => (
+    <main className="flex min-h-dvh items-center justify-center p-6 text-center">
+      <p>
+        Every organization has its own status page now. You find its address on the board, under
+        &quot;People and settings&quot;.
+      </p>
+    </main>
+  ),
+})
+
+// An invite link. The secret is behind the #, which browsers never send to a server.
+const join = createRoute({ getParentRoute: () => root, path: '/join', component: Join })
 
 async function whoAmI(queryClient: QueryClient) {
   try {
@@ -86,6 +108,7 @@ const notifications = createRoute({
   component: Notifications,
 })
 
+const org = createRoute({ getParentRoute: () => signedIn, path: '/orgs/$id', component: Org })
 const board = createRoute({
   getParentRoute: () => signedIn,
   path: '/projects/$id',
@@ -102,9 +125,11 @@ export const makeRouter = (queryClient: QueryClient) =>
   createRouter({
     routeTree: root.addChildren([
       login,
+      join,
       status,
+      oldStatus,
       setup,
-      signedIn.addChildren([home, keys, account, notifications, board, task]),
+      signedIn.addChildren([home, keys, account, notifications, org, board, task]),
     ]),
     context: { queryClient },
   })

@@ -15,7 +15,6 @@ import argparse
 import asyncio
 import base64
 import getpass
-import re
 import sys
 
 from cryptography.fernet import Fernet
@@ -24,15 +23,14 @@ from sqlalchemy import delete, select
 
 from app import mfa
 from app.db import engine, sessionmaker
-from app.models import Login, Org, OrgMember, Role, User
-from app.security import MIN_PASSWORD, hash_password
+from app.models import Login, Org, Role, User
+from app.orgs import put_member
+from app.security import MIN_PASSWORD, hash_password, new_user_problem
 
 
 async def add_user(username: str, name: str, password: str, *, admin: bool) -> str:
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,49}", username):
-        return "The username may have a-z, 0-9, dot, dash and underscore, up to 50 characters"
-    if len(password) < MIN_PASSWORD:
-        return f"The password needs at least {MIN_PASSWORD} characters"
+    if problem := new_user_problem(username, password):
+        return problem
     async with sessionmaker()() as db:
         if await db.scalar(select(User).where(User.username == username)):
             return f"{username} already exists"
@@ -70,19 +68,18 @@ async def set_member(org_name: str, username: str, role: str) -> str:
         user = await db.scalar(select(User).where(User.username == username))
         if user is None:
             return f"No user named {username}"
-        org = await db.scalar(select(Org).where(Org.name == org_name))
-        if org is None:
+        orgs = list(await db.scalars(select(Org).where(Org.name == org_name)))
+        if len(orgs) > 1:
+            return f"{len(orgs)} orgs are named {org_name}. Use the board's page of the right one."
+        if orgs:
+            org = orgs[0]
+        else:
             if role == "none":
                 return f"No org named {org_name}"
             org = Org(name=org_name)
             db.add(org)
             await db.flush()
-        if role == "none":
-            await db.execute(
-                delete(OrgMember).where(OrgMember.org_id == org.id, OrgMember.user_id == user.id)
-            )
-        else:
-            await db.merge(OrgMember(org_id=org.id, user_id=user.id, role=role))
+        await put_member(db, org.id, user.id, None if role == "none" else Role(role))
         await db.commit()
     return ""
 

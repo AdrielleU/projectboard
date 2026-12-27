@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api } from '../api'
 import { CodeField } from '../components/CodeField'
+import { afterSignIn } from '../invite'
 
 type Next = { next: 'code' | 'setup' | 'board' }
 
@@ -23,7 +24,7 @@ export function Login() {
         return
       }
       queryClient.clear()
-      await navigate({ to: next === 'setup' ? '/setup' : '/' })
+      await navigate({ to: next === 'setup' ? '/setup' : afterSignIn() })
     },
   })
 

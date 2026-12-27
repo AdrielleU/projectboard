@@ -8,7 +8,11 @@ import { makeRouter } from './router'
 
 // Any 401 means the login ended: go back to the sign-in page.
 const onError = (error: Error) => {
-  if (error instanceof ApiError && error.status === 401 && location.pathname !== '/login') {
+  if (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    !['/login', '/join'].includes(location.pathname)
+  ) {
     queryClient.clear()
     void router.navigate({ to: '/login' })
   }

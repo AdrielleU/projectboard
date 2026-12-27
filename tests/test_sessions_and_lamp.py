@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
-from app.config import Settings, get_settings
+from app.config import Settings
 from app.db import engine, sessionmaker
 from app.lamp import Lamp, Light, packets
 from app.main import app
-from tests.conftest import UTC_ZONE, FakeLamp, NewClient, SignIn, report
+from tests.conftest import UTC_ZONE, FakeLamp, SignIn, report
 
 YELLOW, ORANGE, CYAN, ICE = "ffc800", "ff4a00", "00e5ff", "b0f0ff"
 LAMP = {"enabled": True, "connected": True, "showing": None, "state": "idle"}
@@ -83,22 +83,6 @@ async def test_the_switch(sign_in: SignIn, fake_lamp: FakeLamp) -> None:
     on = await ada.put("/api/lamp", json={"enabled": True})  # catches up at once
     assert on.json() == LAMP | {"showing": "attention", "state": "attention"}
     assert fake_lamp.colors() == [YELLOW]
-
-
-async def test_the_status_page(
-    sign_in: SignIn, new_client: NewClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ada, bob, nobody = await sign_in(), await sign_in("bob", admin=False), new_client()
-    assert (await nobody.get("/api/status")).status_code == 404  # off unless someone asks for it
-
-    monkeypatch.setattr(get_settings(), "status_page", True)
-    await report(bob, "attention")
-    assert (await nobody.get("/api/status")).json() == {"state": "idle"}  # only admins count
-    await ada.put("/api/lamp", json={"enabled": False})
-    await report(ada, "working", project="secret-name")
-    assert (await nobody.get("/api/status")).json() == {"state": "working"}  # and nothing else
-    for path in ("/api/lamp", "/api/sessions", "/api/notices"):
-        assert (await nobody.get(path)).status_code == 401, path
 
 
 async def test_only_admins_reach_the_lamp(sign_in: SignIn, fake_lamp: FakeLamp) -> None:

@@ -103,11 +103,12 @@ export const lampQuery = queryOptions({
   queryFn: () => api<Lamp>('/lamp'),
   refetchInterval: LIVE,
 })
-export const statusQuery = queryOptions({
-  queryKey: ['status'],
-  queryFn: () => api<{ state: Light }>('/status'),
-  refetchInterval: LIVE,
-})
+export const statusQuery = (address: string) =>
+  queryOptions({
+    queryKey: ['status', address],
+    queryFn: () => api<{ org: string; state: Light }>(`/status/${encodeURIComponent(address)}`),
+    refetchInterval: LIVE,
+  })
 export const mfaQuery = queryOptions({
   queryKey: ['mfa'],
   queryFn: () => api<{ recovery_codes_left: number }>('/mfa'),
@@ -131,6 +132,28 @@ export type Org = {
   projects: Project[]
   objectives: Objective[]
 }
+export type Member = { username: string; name: string; role: Role }
+export type Invite = { id: number; role: Role; invited_by: string; expires_at: string }
+export type OrgPeople = {
+  id: number
+  name: string
+  role: Role
+  members: Member[]
+  invites: Invite[]
+}
+export type StatusSource = {
+  kind: 'folder' | 'app'
+  name: string
+  org_id: number | null
+  org: string | null
+}
+export type OrgStatus = {
+  allowed: boolean
+  address: string | null
+  state: Light
+  sources: StatusSource[]
+}
+export type InviteFor = { org: string; role: Role; invited_by: string }
 export type FoundTask = TaskRef & {
   project: string
   org: string
@@ -208,6 +231,18 @@ export const orgsQuery = queryOptions({
   queryFn: () => api<Org[]>('/orgs'),
   refetchInterval: SHARED,
 })
+export const orgQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['work', 'org', id],
+    queryFn: () => api<OrgPeople>(`/orgs/${id}`),
+    refetchInterval: SHARED,
+  })
+export const orgStatusQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['work', 'org-status', id],
+    queryFn: () => api<OrgStatus>(`/orgs/${id}/status`),
+    refetchInterval: LIVE,
+  })
 export const deadlinesQuery = queryOptions({
   queryKey: ['work', 'deadlines'],
   queryFn: () => api<FoundTask[]>('/deadlines'),

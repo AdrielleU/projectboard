@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
+import { useParams } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { statusQuery } from '../api'
 import { STATES } from '../states'
 
-/** For a spare screen: the current state, readable from across the room. */
+/** For a spare screen: the current state of one organization, readable from across the room. */
 export function Status() {
-  const { data, error } = useQuery(statusQuery)
+  const { address } = useParams({ from: '/status/$address' })
+  const { data, error } = useQuery(statusQuery(address))
   const state = data && STATES[data.state]
-  const title = state && !error ? state.label : 'Project board'
+  const title = state && !error ? `${state.label} - ${data.org}` : 'Project board'
   useEffect(() => {
     document.title = title
   }, [title])
@@ -23,6 +25,7 @@ export function Status() {
           <h1 role="status" className="text-5xl font-semibold sm:text-7xl">
             {state.label}
           </h1>
+          <p className="muted text-2xl">{data.org}</p>
         </>
       )}
       {error && (

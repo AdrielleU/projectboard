@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue, useState } from 'react'
 import {
   api,
@@ -102,14 +102,13 @@ function ProjectRow({ project, all, depth }: { project: Project; all: Project[];
   )
 }
 
-function OrgCard({ org }: { org: Org }) {
+export function OrgProjects({ org }: { org: Org }) {
   const create = useWork((name: string) => api(`/orgs/${org.id}/projects`, 'POST', { name }))
   const ids = new Set(org.projects.map((project) => project.id))
   // A project whose parent is archived still has to show up somewhere.
   const top = org.projects.filter((project) => !ids.has(project.parent_id ?? -1))
   return (
-    <section className="card p-4">
-      <h3 className="text-lg font-semibold">{org.name}</h3>
+    <>
       {org.objectives.length > 0 && (
         <>
           <h4 className="muted mt-3 text-sm font-medium">Objectives</h4>
@@ -163,7 +162,38 @@ function OrgCard({ org }: { org: Org }) {
           <Problem error={create.error} />
         </details>
       )}
-    </section>
+    </>
+  )
+}
+
+function NewOrg() {
+  const navigate = useNavigate()
+  const create = useWork((name: string) => api<{ id: number }>('/orgs', 'POST', { name }))
+  return (
+    <details>
+      <summary className="muted cursor-pointer text-sm">New organization</summary>
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          create.mutate(String(new FormData(event.currentTarget).get('name')), {
+            onSuccess: ({ id }) => navigate({ to: '/orgs/$id', params: { id: String(id) } }),
+          })
+        }}
+      >
+        <input
+          className="field"
+          name="name"
+          aria-label="Name of the new organization"
+          maxLength={100}
+          required
+        />
+        <button className="button" disabled={create.isPending}>
+          Create
+        </button>
+      </form>
+      <Problem error={create.error} />
+    </details>
   )
 }
 
@@ -174,12 +204,28 @@ export function Projects() {
       <h2 className="mb-3 text-lg font-semibold">Projects</h2>
       <Problem error={error} />
       {orgs?.length === 0 && (
-        <p className="card muted p-4">You are not in an org yet. An admin can add you.</p>
+        <p className="card muted p-4">
+          You are not in an organization yet. Create one, or ask someone for an invite link.
+        </p>
       )}
       <div className="flex flex-col gap-4">
         {orgs?.map((org) => (
-          <OrgCard key={org.id} org={org} />
+          <section key={org.id} className="card p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h3 className="text-lg font-semibold">{org.name}</h3>
+              <Link
+                to="/orgs/$id"
+                params={{ id: String(org.id) }}
+                aria-label={`People and settings of ${org.name}`}
+                className="muted text-sm underline-offset-4 hover:underline"
+              >
+                People and settings
+              </Link>
+            </div>
+            <OrgProjects org={org} />
+          </section>
         ))}
+        <NewOrg />
       </div>
     </section>
   )

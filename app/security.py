@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import re
 import secrets
 import time
 from datetime import UTC, datetime, timedelta
@@ -40,6 +41,15 @@ def token_hash(token: str) -> str:
 
 def hash_password(password: str) -> str:
     return _hasher.hash(password)
+
+
+def new_user_problem(username: str, password: str) -> str:
+    """What is wrong with a new login, or nothing."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,49}", username):
+        return "The username may have a-z, 0-9, dot, dash and underscore, up to 50 characters"
+    if len(password) < MIN_PASSWORD:
+        return f"The password needs at least {MIN_PASSWORD} characters"
+    return ""
 
 
 def _verify(stored: str, password: str) -> bool:

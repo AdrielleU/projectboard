@@ -5,7 +5,11 @@ Claude sessions, approvals and alerts waiting for you, and one Govee lamp that s
 
 **Status:** early. It works and is tested, but expect changes.
 
-- Sign in with a password and a code from an authenticator app. Each person sees only the orgs they are in.
+**Free, without limits:** run your own copy for as many people, organizations and projects as you like (MIT
+license). There is no paid version and nothing to register.
+
+- Sign in with a password and a code from an authenticator app. Each person sees only the organizations they are in.
+- Make organizations, invite people with a link, and choose what each may do: look, work on tasks, or admin.
 - Projects with their own columns, tasks, subtasks, objectives, deadlines, priorities, labels and
   comments. Drag tasks between columns, or change the status on the task's page.
 - Progress per project and objective: done, late, next deadline.
@@ -14,11 +18,11 @@ Claude sessions, approvals and alerts waiting for you, and one Govee lamp that s
 - "Waiting for you": approvals from your own apps and alerts from Alertmanager (`docs/connect-an-app.md`).
 - Email and push messages, chosen per person and per kind of event.
 - One on/off switch for everything the lamp shows. The page shows the same state, also without a lamp.
-- Optional: that state on a page without a login, for a spare screen.
+- Optional: a status page per organization that works without a login, for a spare screen.
 - Import from Vikunja, with the same task numbers.
 
-The lamp, email, push, the connections and the import are all optional. Not there yet: access to tasks for
-AI, repeating tasks.
+The lamp, email, push, the connections and the import are all optional. Not there yet:
+repeating tasks.
 
 ## Install
 
@@ -52,6 +56,9 @@ You need podman-compose or Docker Compose, and an HTTPS proxy: logins and push w
    ```sh
    podman exec -it projectboard-app python -m app.cli add-user YOUR_NAME --admin
    ```
+
+5. On the board, open "New organization". Its page has "Invite someone": send the link, and they make their own
+   account. They must be able to open your board's address.
 
 **Update:** make a backup, get the new version, then step 2 again. The app updates its database when it starts.
 
@@ -125,11 +132,18 @@ From a connected computer (below), the same switch: `hooks/lamp.py off`, `on` or
 for sessions and tasks. Your own scripts can do it too: `PUT /api/lamp` with `{"enabled": false}` and the header
 `Authorization: Bearer KEY`.
 
-## The status page
+## Status pages
 
-With `STATUS_PAGE=true` in `.env`, `/status` shows the current state in big letters with its colour, without
-a login. Everyone who can open the board's address can see it: one word such as "Working" or "Alert", never
-names, titles or counts. It is off by default. Think twice before you turn it on for a board on the internet.
+Each organization can have a page, `/status/ADDRESS`, that shows its current state in big letters with its colour,
+without a login: for a spare screen. Everyone who can open the board's address can see it. It shows the
+organization's name and one word such as "Working" or "Alert", never people, titles or counts.
+
+1. Set `STATUS_PAGE=true` in `.env`. It is off by default: think twice on a board that is on the internet.
+2. An admin of the organization opens "People and settings", "Status", and turns the page on.
+3. Everyone who works in it ticks which of their own Claude folders and connected apps count for it. Its tasks
+   that are due today always count.
+
+A folder or app counts for one organization at a time. The lamp is separate: it shows everything of the server's admins.
 
 ## Email and push
 
@@ -180,18 +194,24 @@ the lamp? Add `--replace TEXT` to take out every hook whose command contains tha
 
 Another MCP client: the address is `/api/mcp` (streamable HTTP), with the header `Authorization: Bearer KEY`.
 
-## Orgs and roles
+## Organizations and roles
 
-```sh
-uv run python -m app.cli set-member "Acme" NAME write     # makes the org if it does not exist
-```
+Anyone signed in can make an organization and is its first admin. "People and settings" next to its name is where
+admins invite people, change roles, rename it or delete it. Anyone can leave, but one admin has to stay.
+
+An invite link works once, for 7 days. Whoever has the link can join, so send it to one person, privately.
 
 | Role | May |
 |---|---|
-| `read` | look |
-| `write` | also add, change, move and delete tasks, and comment |
-| `admin` | also add, rename and archive projects, and change columns |
-| `none` | removes the person from the org |
+| `read` (Can look) | look |
+| `write` (Can work on tasks) | also add, change, move and delete tasks, and comment |
+| `admin` (Admin) | also projects, columns, people, invites, and the organization itself |
+
+The same from the server, for example when an organization has lost its only admin:
+
+```sh
+uv run python -m app.cli set-member "Acme" NAME admin     # makes it if it does not exist; none: removes NAME
+```
 
 ## Import from Vikunja
 
@@ -219,7 +239,7 @@ scripts/ci.sh             # everything CI runs; or: scripts/ci.sh api, scripts/c
 
 Every variable is in `.env.example`. A missing or bad value stops the app at startup.
 
-People: `uv run python -m app.cli add-user NAME [--admin]` and `set-password NAME`. `--admin` is about the
+People: invite links (above), or `uv run python -m app.cli add-user NAME [--admin]`. New password: `set-password NAME`. `--admin` is about the
 lamp and imports; what someone may do with tasks is their role in each org.
 
 To build the image yourself: `podman build --format docker -t ghcr.io/adrielleu/projectboard:VERSION .`, with the

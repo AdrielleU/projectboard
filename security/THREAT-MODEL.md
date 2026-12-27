@@ -1,12 +1,13 @@
 # Threat model
 
-Reviewed: 2026-12-26
+Reviewed: 2026-12-27
 
 ## What we protect
 - Logins and agent keys, who works on what, tasks and comments
 
 ## Entry points
-- `/api/status` (no login, off by default): one word, the current state
+- `/api/invites/look` and `/api/invites/sign-up` (no login, an invite link instead)
+- `/api/status/ADDRESS` (no login, off by default): an organization's name and one word, its current state
 - Web app and `/api` (login cookie), `/api/session-events` (sessions or tasks key),
   `/api/notices` and `/api/alertmanager` (notices key), `/api/mcp` (tasks key), `app/cli.py` on the server
 
@@ -28,15 +29,21 @@ Reviewed: 2026-12-26
 | Text in a task tells Claude to do something harmful | Claude is told that task text is data; no tool deletes; every use is logged with the key; comments name the key |
 | One person sees another's data | every query filters by the signed-in user, with tests |
 | Someone acts on an org they are not in, or above their role | one access check for all requests, `test_roles` tries each one per role |
+| Guessed, leaked or reused invite link | 256 random bits, stored as a hash, one use, 7 days, can be taken back; behind the `#`, so not in server logs; ends when its maker stops being an admin |
+| An admin locks everyone out, or two do it to each other at once | the last admin can't leave or step down; changes to one org wait for each other |
 | A fake push address makes the server call something inside our network | only the known push services are accepted, HTTPS, no port; tested |
 | Our mail account used to flood someone | messages come only from the person's own events; one test per 20 seconds |
 | Script injection through a name, task or comment | React escapes text, Markdown drops HTML; strict Content-Security-Policy |
 
 ## Open risks
+- Whoever gets an invite link first can use it, with the role in it. The admin sees who joined and can remove them.
+- Sign-up says when a username is taken, but only to someone with a working invite link.
+- An org admin can delete the org with all its tasks, after typing its name. Only a backup brings it back.
 - One tasks key per computer does two jobs. A second key would add nothing there: both would be in the same folder.
 - A tasks key covers all orgs of its owner. Someone who wants less makes the key with an account that is in fewer orgs.
 - Until a new person's first sign-in, their password alone is enough to set up the second step.
 - Codes can be phished: a fake login page could pass one on at once. Passkeys would stop that.
 - Someone on the LAN can lock a username out for 15 minutes with wrong passwords.
-- With `STATUS_PAGE=true`, everyone who can reach the board sees whether someone is working or an alert is open.
+- An organization that turns its status page on shows everyone who can reach the board its name, and whether someone is
+  working or an alert is open. The address can be guessed.
 - Anyone on the LAN can control the lamp directly. That is how Govee made it.
