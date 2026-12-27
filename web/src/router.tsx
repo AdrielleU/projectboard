@@ -15,6 +15,7 @@ import { Keys } from './pages/Keys'
 import { Login } from './pages/Login'
 import { Notifications } from './pages/Notifications'
 import { Setup } from './pages/Setup'
+import { Status } from './pages/Status'
 import { Shell } from './Shell'
 
 const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -29,6 +30,8 @@ const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
 })
 
 const login = createRoute({ getParentRoute: () => root, path: '/login', component: Login })
+// Works without a login: it may only ever ask for /api/status.
+const status = createRoute({ getParentRoute: () => root, path: '/status', component: Status })
 
 async function whoAmI(queryClient: QueryClient) {
   try {
@@ -99,6 +102,7 @@ export const makeRouter = (queryClient: QueryClient) =>
   createRouter({
     routeTree: root.addChildren([
       login,
+      status,
       setup,
       signedIn.addChildren([home, keys, account, notifications, board, task]),
     ]),

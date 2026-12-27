@@ -1,11 +1,12 @@
 # Threat model
 
-Reviewed: 2026-12-25
+Reviewed: 2026-12-26
 
 ## What we protect
 - Logins and agent keys, who works on what, tasks and comments
 
 ## Entry points
+- `/api/status` (no login, off by default): one word, the current state
 - Web app and `/api` (login cookie), `/api/session-events` (sessions or tasks key),
   `/api/notices` and `/api/alertmanager` (notices key), `/api/mcp` (tasks key), `app/cli.py` on the server
 
@@ -37,4 +38,5 @@ Reviewed: 2026-12-25
 - Until a new person's first sign-in, their password alone is enough to set up the second step.
 - Codes can be phished: a fake login page could pass one on at once. Passkeys would stop that.
 - Someone on the LAN can lock a username out for 15 minutes with wrong passwords.
+- With `STATUS_PAGE=true`, everyone who can reach the board sees whether someone is working or an alert is open.
 - Anyone on the LAN can control the lamp directly. That is how Govee made it.

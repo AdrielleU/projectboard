@@ -96,12 +96,18 @@ class LampIn(BaseModel):
 class LampOut(BaseModel):
     enabled: bool
     connected: bool  # a lamp address is set; it says nothing about the lamp answering
-    showing: Light | None
+    showing: Light | None  # the last thing sent to the lamp
+    state: Light  # what is true now, also while the switch is off
 
 
 async def lamp_view(request: Request, db: Db) -> LampOut:
     lamp: Lamp = request.app.state.lamp
-    return LampOut(enabled=await switch_on(db), connected=lamp.ip is not None, showing=lamp.shown)
+    return LampOut(
+        enabled=await switch_on(db),
+        connected=lamp.ip is not None,
+        showing=lamp.shown,
+        state=await lamp.target(db),
+    )
 
 
 @router.get("/lamp")
@@ -120,6 +126,20 @@ async def set_lamp(body: LampIn, user: AdminUser, request: Request, db: Db) -> L
     log.info("lamp_switch", enabled=body.enabled, username=user.username)
     await request.app.state.lamp.refresh(event=True)
     return await lamp_view(request, db)
+
+
+# ---- status page ----
+class StatusOut(BaseModel):
+    state: Light
+
+
+@router.get("/status")
+async def get_status(request: Request, db: Db) -> StatusOut:
+    """The only data anyone can read without a login, so one word: no names, titles or counts."""
+    if not get_settings().status_page:
+        raise HTTPException(404, "The status page is off on this server.")
+    lamp: Lamp = request.app.state.lamp
+    return StatusOut(state=await lamp.target(db))
 
 
 # ---- agent keys ----

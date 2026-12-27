@@ -7,6 +7,7 @@ import { Notices } from './components/Notices'
 import { SessionStrip } from './components/SessionStrip'
 import { Login } from './pages/Login'
 import { Notifications } from './pages/Notifications'
+import { Status } from './pages/Status'
 import { browserName } from './push'
 import { elapsed } from './time'
 
@@ -56,12 +57,13 @@ test('the strip says each state in words', async () => {
 
 test('the switch asks for the opposite and shows the answer', async () => {
   const calls = show(<LampSwitch />, (_, init) =>
-    json({ enabled: init.method !== 'PUT', connected: true, showing: null }),
+    json({ enabled: init.method !== 'PUT', connected: true, showing: null, state: 'working' }),
   )
   const button = await screen.findByRole('switch', { name: 'Lamp notifications' })
   expect(button.getAttribute('aria-checked')).toBe('true')
   fireEvent.click(button)
   expect(await screen.findByText(/^Off\./)).toBeTruthy()
+  expect(screen.getByText('Now: Working')).toBeTruthy() // the board shows it without the lamp
   expect(calls.mock.calls.find(([, init]) => init.method === 'PUT')?.[1].body).toBe(
     '{"enabled":false}',
   )
@@ -71,11 +73,21 @@ test('a failed change is shown and the switch keeps its real position', async ()
   show(<LampSwitch />, (_, init) =>
     init.method === 'PUT'
       ? json({ detail: 'Only an admin can do this' }, 403)
-      : json({ enabled: true, connected: true, showing: 'done' }),
+      : json({ enabled: true, connected: true, showing: 'done', state: 'done' }),
   )
   fireEvent.click(await screen.findByRole('switch'))
   expect((await screen.findByRole('alert')).textContent).toBe('Only an admin can do this')
   expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true')
+})
+
+test('the status page asks only for the state, and says when it is off', async () => {
+  const calls = show(<Status />, () => json({ state: 'approval' }))
+  expect((await screen.findByRole('status')).textContent).toBe('Approval waiting')
+  expect(document.title).toBe('Approval waiting')
+  expect(calls.mock.calls.map(([path]) => path)).toEqual(['/api/status'])
+  cleanup()
+  show(<Status />, () => json({ detail: 'The status page is off on this server.' }, 404))
+  expect((await screen.findByRole('alert')).textContent).toContain('is off on this server')
 })
 
 test('a progress bar says its numbers in words', () => {

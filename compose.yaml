@@ -23,7 +23,7 @@ services:
 
   app: # one container only: the lamp and the wrong-password limit keep their state in memory
     profiles: [app]
-    image: ghcr.io/adrielleu/projectboard:0.3.1
+    image: ghcr.io/adrielleu/projectboard:0.4.0
     container_name: projectboard-app
     restart: unless-stopped
     environment:
@@ -35,6 +35,7 @@ services:
       LOGIN_HOURS: ${LOGIN_HOURS:-12}
       SESSION_STALE_MINUTES: ${SESSION_STALE_MINUTES:-120}
       LAMP_IP: ${LAMP_IP:-}
+      STATUS_PAGE: ${STATUS_PAGE:-false}
       SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

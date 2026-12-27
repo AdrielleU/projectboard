@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     login_hours: int = Field(default=12, ge=1, le=168)
     lamp_ip: IPv4Address | None = None
+    status_page: bool = False  # /status, without a login
     session_stale_minutes: int = Field(default=120, ge=1)
     timezone: ZoneInfo = ZoneInfo("UTC")  # decides when a deadline has passed
     public_url: str = Field(default="", pattern=r"^(https?://[^\s/]+)?$")  # for links in messages

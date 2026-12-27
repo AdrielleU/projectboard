@@ -25,6 +25,16 @@ export function LampSwitch() {
         <h2 id="lamp-title" className="font-semibold">
           Lamp notifications
         </h2>
+        {lamp && (
+          <p className="flex items-center gap-2">
+            <span
+              aria-hidden
+              className="size-3 shrink-0 rounded-full border border-stone-500"
+              style={{ background: STATES[lamp.state].color }}
+            />
+            Now: {STATES[lamp.state].label}
+          </p>
+        )}
         <p className="muted text-sm">{lamp && describe(lamp)}</p>
         {problem && (
           <p role="alert" className="error text-sm">

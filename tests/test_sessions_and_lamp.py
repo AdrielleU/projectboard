@@ -10,13 +10,14 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.db import engine, sessionmaker
 from app.lamp import Lamp, Light, packets
 from app.main import app
-from tests.conftest import UTC_ZONE, FakeLamp, SignIn, report
+from tests.conftest import UTC_ZONE, FakeLamp, NewClient, SignIn, report
 
 YELLOW, ORANGE, CYAN, ICE = "ffc800", "ff4a00", "00e5ff", "b0f0ff"
+LAMP = {"enabled": True, "connected": True, "showing": None, "state": "idle"}
 HOOK = Path(__file__).parent.parent / "hooks" / "board-hook.py"
 
 
@@ -71,15 +72,33 @@ async def test_the_most_urgent_session_wins(sign_in: SignIn, fake_lamp: FakeLamp
 
 async def test_the_switch(sign_in: SignIn, fake_lamp: FakeLamp) -> None:
     ada = await sign_in()
-    assert (await ada.get("/api/lamp")).json() == {"enabled": True, "connected": True, "showing": None}
+    assert (await ada.get("/api/lamp")).json() == LAMP
     off = await ada.put("/api/lamp", json={"enabled": False})
     assert off.json()["enabled"] is False
     await report(ada, "attention")
     await app.state.lamp.refresh(event=False)
     assert fake_lamp.colors() == []
+    # The page still knows what is going on.
+    assert (await ada.get("/api/lamp")).json() == LAMP | {"enabled": False, "state": "attention"}
     on = await ada.put("/api/lamp", json={"enabled": True})  # catches up at once
-    assert on.json() == {"enabled": True, "connected": True, "showing": "attention"}
+    assert on.json() == LAMP | {"showing": "attention", "state": "attention"}
     assert fake_lamp.colors() == [YELLOW]
+
+
+async def test_the_status_page(
+    sign_in: SignIn, new_client: NewClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ada, bob, nobody = await sign_in(), await sign_in("bob", admin=False), new_client()
+    assert (await nobody.get("/api/status")).status_code == 404  # off unless someone asks for it
+
+    monkeypatch.setattr(get_settings(), "status_page", True)
+    await report(bob, "attention")
+    assert (await nobody.get("/api/status")).json() == {"state": "idle"}  # only admins count
+    await ada.put("/api/lamp", json={"enabled": False})
+    await report(ada, "working", project="secret-name")
+    assert (await nobody.get("/api/status")).json() == {"state": "working"}  # and nothing else
+    for path in ("/api/lamp", "/api/sessions", "/api/notices"):
+        assert (await nobody.get(path)).status_code == 401, path
 
 
 async def test_only_admins_reach_the_lamp(sign_in: SignIn, fake_lamp: FakeLamp) -> None:
@@ -104,7 +123,7 @@ async def test_no_lamp_and_a_lamp_that_fails(sign_in: SignIn, monkeypatch: pytes
     ada = await sign_in()
     app.state.lamp = Lamp(None, sessionmaker(), 120, UTC_ZONE)
     await report(ada, "working")
-    assert (await ada.get("/api/lamp")).json() == {"enabled": True, "connected": False, "showing": None}
+    assert (await ada.get("/api/lamp")).json() == LAMP | {"connected": False, "state": "working"}
 
     app.state.lamp = lamp = Lamp(IPv4Address("127.0.0.1"), sessionmaker(), 120, UTC_ZONE)
 

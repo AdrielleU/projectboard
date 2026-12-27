@@ -6,6 +6,7 @@ os.environ["SECRET_KEY"] = "dGVzdHMtb25seS1rZXktZG8tbm90LXVzZS1pdC0hISE="  # git
 os.environ["TIMEZONE"] = "America/Phoenix"  # not UTC, so a mix-up between the two shows
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["LAMP_IP"] = ""
+os.environ["STATUS_PAGE"] = "false"
 
 import asyncio
 import json

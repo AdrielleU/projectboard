@@ -13,7 +13,8 @@ Claude sessions, approvals and alerts waiting for you, and one Govee lamp that s
 - Live strip of Claude Code sessions: needs you, working, done, idle. You see only your own.
 - "Waiting for you": approvals from your own apps and alerts from Alertmanager (`docs/connect-an-app.md`).
 - Email and push messages, chosen per person and per kind of event.
-- One on/off switch for everything the lamp shows.
+- One on/off switch for everything the lamp shows. The page shows the same state, also without a lamp.
+- Optional: that state on a page without a login, for a spare screen.
 - Import from Vikunja, with the same task numbers.
 
 The lamp, email, push, the connections and the import are all optional. Not there yet: access to tasks for
@@ -118,7 +119,13 @@ Set `LAMP_IP` in `.env` to the lamp's address. Empty means no lamp, and nothing 
 The states are in order: the first one that is true wins. Only what belongs to admins lights the
 lamp. A deadline counts on its day (tasks assigned to you or to nobody), from 08:00 on; late tasks don't,
 or the lamp would never rest. A session that is silent for `SESSION_STALE_MINUTES` no longer counts. With the
-switch off, nothing is sent and the lamp keeps its last colour.
+switch off, nothing is sent and the lamp keeps its last colour; the board still shows the current state.
+
+## The status page
+
+With `STATUS_PAGE=true` in `.env`, `/status` shows the current state in big letters with its colour, without
+a login. Everyone who can open the board's address can see it: one word such as "Working" or "Alert", never
+names, titles or counts. It is off by default. Think twice before you turn it on for a board on the internet.
 
 ## Email and push
 

@@ -11,7 +11,7 @@ export type Session = {
   state_since: string
   last_seen_at: string
 }
-export type Lamp = { enabled: boolean; connected: boolean; showing: Light | null }
+export type Lamp = { enabled: boolean; connected: boolean; showing: Light | null; state: Light }
 export type Notice = {
   id: number
   source: string
@@ -101,6 +101,11 @@ export const noticesQuery = queryOptions({
 export const lampQuery = queryOptions({
   queryKey: ['lamp'],
   queryFn: () => api<Lamp>('/lamp'),
+  refetchInterval: LIVE,
+})
+export const statusQuery = queryOptions({
+  queryKey: ['status'],
+  queryFn: () => api<{ state: Light }>('/status'),
   refetchInterval: LIVE,
 })
 export const mfaQuery = queryOptions({
