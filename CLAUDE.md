@@ -17,7 +17,7 @@ A self-hosted project board for a small team that works with Claude Code. Detail
 - Only `app/lamp.py` talks to the lamp, so the one switch covers every trigger. New triggers join its priority list.
 - Leave `LAMP_IP` empty on dev copies: the lamp is a real one that someone is looking at.
 - One process only: the lamp and the login limit keep state in memory.
-- Every query on personal data filters by the signed-in user; `tests/test_auth.py` checks it.
+- Every query on personal data filters by the signed-in user; `tests/test_auth.py` checks it. A key opens only what takes `TaskKey` or `PageOrKey`; people, invites, keys and approving stay `CurrentUser`.
 - Requests on projects and tasks go through `project_for` / `task_for` in `app/boards.py`; add every new one to `test_roles`.
 - Requests on organizations go through `org_for` in `app/orgs.py`; add every new one to `test_org_roles`.
 - `app/mcp_api.py` calls the same functions as the web pages, so roles hold there too. No tool deletes or changes an organization: it can only ask, and a person's code approves it (`app/approvals.py`). Keep it so.

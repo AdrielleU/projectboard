@@ -157,12 +157,17 @@ async def task_key(db: Db, authorization: Annotated[str, Header()] = "") -> Agen
     return key
 
 
-async def lamp_admin(request: Request, db: Db, authorization: Annotated[str, Header()] = "") -> User:
-    """An admin, signed in on the page or with the key of their computer (hooks/lamp.py)."""
+async def page_or_key(request: Request, db: Db, authorization: Annotated[str, Header()] = "") -> User:
+    """Signed in on the page, or with the key of their computer (the commands in hooks/)."""
     if authorization:
-        user = (await key_for({Purpose.TASKS}, db, authorization)).user
-    else:
-        user = await current_user(await any_login(request, db))
+        return (await key_for({Purpose.TASKS}, db, authorization)).user
+    return await current_user(await any_login(request, db))
+
+
+PageOrKey = Annotated[User, Depends(page_or_key)]
+
+
+async def lamp_admin(user: PageOrKey) -> User:
     return await admin_user(user)
 
 

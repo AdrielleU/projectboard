@@ -190,13 +190,19 @@ the lamp? Add `--replace TEXT` to take out every hook whose command contains tha
 **Tasks.** Every new Claude Code session can find, read, add, change and finish tasks and comment on them.
 
 - Claude acts as you: it sees your orgs, with your role in each. It can't delete anything, or touch people or keys.
-- It can ask to rename, move or delete an organization that you are an admin of. Nothing happens until you approve it
-  on the board's first page with a code from your authenticator app. One code approves everything in that list.
-  Never give Claude the code itself. A request ends after a day.
+- It can ask to rename, move or delete an organization that you are an admin of, or to turn its status page on or off, with the command `hooks/board.py`
+  (or `POST /api/approvals`). Nothing happens until you approve it on the board's first page with a code from your
+  authenticator app. One code approves everything in that list. Never give Claude the code itself. A request ends
+  after a day.
 - Its comments show your name and the key's name. Every use of a tool is in the log (`claude_tool`).
 - The key stays in `~/.config/projectboard` (mode 600), not in Claude's settings.
 
 Another MCP client: the address is `/api/mcp` (streamable HTTP), with the header `Authorization: Bearer KEY`.
+
+**From the command line.** On a connected computer, `hooks/board.py` lists, finds, adds, finishes and comments on
+tasks, makes organizations and projects, and asks for the changes above. Without arguments it shows how. To call it
+from anywhere: `ln -s "$PWD/hooks/board.py" ~/.local/bin/board`. A script can do the same with the key: `/api/mcp` for
+tasks, `POST /api/orgs`, `POST /api/orgs/ID/projects` and `/api/approvals`.
 
 ## Organizations and roles
 

@@ -21,7 +21,7 @@ from app.db import Db
 from app.login_api import start_login
 from app.models import Invite, Label, Org, OrgMember, Project, Role, Task, User, task_labels
 from app.schema import OneLine
-from app.security import CurrentUser, hash_password, new_user_problem, now, token_hash
+from app.security import CurrentUser, PageOrKey, hash_password, new_user_problem, now, token_hash
 
 router = APIRouter()
 log = structlog.get_logger()
@@ -144,7 +144,7 @@ async def keep_an_admin(db: AsyncSession, org_id: int, leaving: User) -> None:
 
 # ---- organizations ----
 @router.post("/orgs", status_code=201)
-async def create_org(body: Name, user: CurrentUser, db: Db) -> Created:
+async def create_org(body: Name, user: PageOrKey, db: Db) -> Created:
     org = Org(name=body.name)
     db.add(org)
     await db.flush()

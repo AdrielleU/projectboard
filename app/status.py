@@ -82,16 +82,26 @@ async def get_org_status(org_id: int, user: CurrentUser, db: Db) -> OrgStatus:
 @router.put("/orgs/{org_id}/status", status_code=204)
 async def set_page(org_id: int, body: PageIn, user: CurrentUser, db: Db) -> None:
     """Turn the page on under this address, with your own sessions; or (null) turn it off."""
-    org, _ = await org_for(db, user, org_id, Role.ADMIN, lock=True)
-    if body.address and not get_settings().status_page:
+    await put_page(db, user, org_id, body.address)
+    await db.commit()
+    log.info("status_page", org_id=org_id, on=body.address is not None, username=user.username)
+
+
+def check_allowed() -> None:
+    if not get_settings().status_page:
         raise HTTPException(409, "Status pages are off on this server")
-    org.status_address = body.address
-    org.status_by_id = user.id if body.address else None
+
+
+async def put_page(db: AsyncSession, user: User, org_id: int, address: str | None) -> None:
+    org, _ = await org_for(db, user, org_id, Role.ADMIN, lock=True)
+    if address:
+        check_allowed()
+    org.status_address = address
+    org.status_by_id = user.id if address else None
     try:
-        await db.commit()
+        await db.flush()
     except IntegrityError:
         raise HTTPException(409, "This address is taken. Choose another one.") from None
-    log.info("status_page", org_id=org_id, on=body.address is not None, username=user.username)
 
 
 async def page_at(db: AsyncSession, address: str) -> tuple[Org, int]:

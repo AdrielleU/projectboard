@@ -1,4 +1,4 @@
-"""Changes to organizations that Claude asks for and a person approves.
+"""Changes to organizations that Claude asks for (hooks/board.py) and a person approves.
 
 Claude's key can only ask. The person reads on the board, in the board's own words, what would happen, and
 approves it with a code from their authenticator app. So a leaked key, or a text that misleads Claude, changes
@@ -6,6 +6,7 @@ no organization, and Claude never gets to see a code.
 """
 
 from datetime import datetime, timedelta
+from typing import Any
 
 import structlog
 from fastapi import APIRouter, HTTPException
@@ -14,12 +15,13 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import mfa
-from app.boards import Name
 from app.db import Db
 from app.login_api import TOO_MANY, WRONG_CODE, CodeIn, locked
 from app.models import Org, OrgChange, OrgMember, OrgRequest, Project, Role, Task, User
 from app.orgs import delete_all, move_all, org_for
-from app.security import CurrentUser, login_failures, now
+from app.schema import OneLine
+from app.security import CurrentUser, PageOrKey, TaskKey, login_failures, now
+from app.status import ADDRESS, check_allowed, put_page
 
 router = APIRouter()
 log = structlog.get_logger()
@@ -36,6 +38,16 @@ class RequestOut(BaseModel):
     expires_at: datetime
 
 
+class Ask(BaseModel):
+    """Organizations by name, as the person sees them."""
+
+    change: OrgChange
+    org: OneLine = Field(max_length=100)
+    new_name: OneLine = Field("", max_length=100)
+    into: OneLine = Field("", max_length=100)
+    address: str = Field("", max_length=50, pattern=f"^({ADDRESS})?$")  # of the status page; empty: off
+
+
 class Approve(CodeIn):
     ids: list[int] = Field(min_length=1, max_length=MOST)  # the ones the person was looking at
 
@@ -49,6 +61,13 @@ async def in_words(db: AsyncSession, user: User, request: OrgRequest) -> str:
     org, _ = await org_for(db, user, request.org_id, Role.ADMIN)
     if request.change == OrgChange.RENAME:
         return f"Rename {org.name} to {request.name}"
+    if request.change == OrgChange.STATUS:
+        if not request.name:
+            return f"Turn off the status page of {org.name}"
+        return (
+            f"Turn on the status page of {org.name} at /status/{request.name}."
+            " Without a login, it shows whether your Claude is working."
+        )
     projects = select(Project.id).where(Project.org_id == org.id)
     boards = await db.scalar(select(func.count()).where(Project.org_id == org.id)) or 0
     tasks = await db.scalar(select(func.count()).where(Task.project_id.in_(projects))) or 0
@@ -64,45 +83,61 @@ async def in_words(db: AsyncSession, user: User, request: OrgRequest) -> str:
     return f"{text} {many(lost, 'person loses', 'people lose')} access to it." if lost else text
 
 
-async def ask(
-    db: AsyncSession,
-    user: User,
-    asked_by: str,
-    change: OrgChange,
-    org_id: int,
-    *,
-    name: str,
-    into_id: int | None,
-) -> RequestOut:
+async def named(db: AsyncSession, user: User, name: str) -> int:
+    mine = select(OrgMember.org_id).where(OrgMember.user_id == user.id)
+    found = list(await db.scalars(select(Org.id).where(Org.id.in_(mine), Org.name == name)))
+    if not found:
+        raise HTTPException(404, f"You are in no organization with the name {name!r}")
+    if len(found) > 1:
+        raise HTTPException(
+            409, f"You are in {len(found)} organizations with the name {name!r}. Rename one first."
+        )
+    return found[0]
+
+
+@router.post("/approvals", status_code=201)
+async def ask(body: Ask, key: TaskKey, db: Db) -> RequestOut:
     """The same request again is the same one, with a new end."""
-    if change == OrgChange.MOVE and into_id in (None, org_id):
-        raise HTTPException(422, "To move an org, name another one that gets everything")
-    wanted = {
+    user = key.user
+    wanted: dict[str, Any] = {
         "user_id": user.id,
-        "change": change,
-        "org_id": org_id,
-        "into_id": into_id if change == OrgChange.MOVE else None,
-        "name": Name(name=name).name if change == OrgChange.RENAME else None,
+        "change": body.change,
+        "org_id": await named(db, user, body.org),
     }
+    if body.change == OrgChange.RENAME and not body.new_name:
+        raise HTTPException(422, "To rename it, give the new name")
+    if body.change == OrgChange.MOVE and body.into in ("", body.org):
+        raise HTTPException(422, "To move it, name another organization that gets everything")
+    wanted["into_id"] = await named(db, user, body.into) if body.change == OrgChange.MOVE else None
+    wanted["name"] = body.new_name if body.change == OrgChange.RENAME else None
+    if body.change == OrgChange.STATUS and body.address:
+        check_allowed()
+        wanted["name"] = body.address
+
     await locked(db, user)  # two at once must not both be the last one allowed
     await db.execute(delete(OrgRequest).where(OrgRequest.user_id == user.id, OrgRequest.expires_at <= now()))
     request = await db.scalar(select(OrgRequest).filter_by(**wanted))
     if request is None:
         if (await db.scalar(select(func.count()).where(OrgRequest.user_id == user.id)) or 0) >= MOST:
-            raise HTTPException(
-                409, f"{MOST} requests are waiting already. The person has to answer them first."
-            )
+            raise HTTPException(409, f"{MOST} requests are waiting already. Answer them on the board first.")
         request = OrgRequest(**wanted)
-    request.asked_by, request.expires_at = asked_by, now() + LASTS
+    request.asked_by, request.expires_at = key.name, now() + LASTS
     text = await in_words(db, user, request)  # refuses what the person may not do
     db.add(request)
     await db.commit()
-    log.info("org_change_asked", request_id=request.id, change=change, org_id=org_id, username=user.username)
-    return RequestOut(id=request.id, text=text, asked_by=asked_by, expires_at=request.expires_at)
+    log.info(
+        "org_change_asked",
+        request_id=request.id,
+        change=request.change,
+        org_id=request.org_id,
+        key_id=key.id,
+        username=user.username,
+    )
+    return RequestOut(id=request.id, text=text, asked_by=key.name, expires_at=request.expires_at)
 
 
 @router.get("/approvals")
-async def list_requests(user: CurrentUser, db: Db) -> list[RequestOut]:
+async def list_requests(user: PageOrKey, db: Db) -> list[RequestOut]:
     """Your own, the oldest first."""
     rows = await db.scalars(
         select(OrgRequest)
@@ -127,6 +162,8 @@ async def carry_out(db: AsyncSession, user: User, request: OrgRequest) -> None:
         await move_all(db, user, org.id, request.into_id)
     elif request.change == OrgChange.DELETE:
         await delete_all(db, org.id)
+    elif request.change == OrgChange.STATUS:
+        await put_page(db, user, org.id, request.name)
 
 
 @router.post("/approvals/approve", status_code=204)

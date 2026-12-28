@@ -224,6 +224,7 @@ class OrgChange(StrEnum):
     RENAME = "rename"
     MOVE = "move"  # everything in it into another org
     DELETE = "delete"
+    STATUS = "status"  # its status page on or off
 
 
 class OrgRequest(Base):
@@ -237,6 +238,7 @@ class OrgRequest(Base):
     change: Mapped[str] = mapped_column(String(10))
     org_id: Mapped[int] = mapped_column(ForeignKey("orgs.id", ondelete="CASCADE"))
     into_id: Mapped[int | None] = mapped_column(ForeignKey("orgs.id", ondelete="CASCADE"))
+    # The new name, or the address of the status page (None: off).
     name: Mapped[str | None] = mapped_column(String(100))
     expires_at: Mapped[datetime]
 

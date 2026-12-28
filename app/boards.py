@@ -19,7 +19,7 @@ from app.config import get_settings
 from app.db import Db
 from app.models import Comment, Label, Org, OrgMember, Project, Role, Status, Task, User
 from app.schema import ManyLines, OneLine, Out
-from app.security import CurrentUser, now
+from app.security import CurrentUser, PageOrKey, now
 
 router = APIRouter()
 log = structlog.get_logger()
@@ -469,7 +469,7 @@ async def new_project(db: AsyncSession, org_id: int, name: str, parent_id: int |
 
 
 @router.post("/orgs/{org_id}/projects", status_code=201)
-async def create_project(org_id: int, body: ProjectIn, user: CurrentUser, db: Db) -> Created:
+async def create_project(org_id: int, body: ProjectIn, user: PageOrKey, db: Db) -> Created:
     role = await db.scalar(
         select(OrgMember.role).where(OrgMember.org_id == org_id, OrgMember.user_id == user.id)
     )

@@ -24,8 +24,9 @@ else could run one, and every new person cost the server admin a command and a p
 - On a phone the status page is an icon on the home screen. No widget: that takes a native app, and iOS refreshes
   widgets too seldom to show that Claude is waiting.
 
-- Claude may ask to rename, move or delete an organization, and the person approves it on the board with a code from
-  their authenticator app (0.8.0). Typing the code in the chat with Claude was not picked: Claude could use it for
+- Claude may ask to rename, move or delete an organization or switch its status page, and the person approves it on the board with a code from
+  their authenticator app. It asks with a command and a plain address, `hooks/board.py` and `/api/approvals` (0.9.0; in
+  0.8.0 an MCP tool): nothing to reconnect, and usable from any script. Typing the code in the chat with Claude was not picked: Claude could use it for
   something else, and the person would see only Claude's words for it.
 
 Not picked: sending the invite by email from the board, and access to a single project.
